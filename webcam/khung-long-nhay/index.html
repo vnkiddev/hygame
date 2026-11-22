@@ -66,8 +66,11 @@ const GAME = {
   },
   jump(i) {
     const p = this.p[i]; if (!p || G.state !== 'play') return;
-    if (p.jt >= 0 && p.jt < this.AIR * .7) return;      // đang bay thì không nhảy kép (gần chạm đất thì cho)
-    p.jt = 0; SFX.jump();
+    // đang bay: nhớ cú nhảy, chạm đất là bật lên luôn (bé nhảy liên tục không bị "nuốt")
+    if (p.jt >= 0 && p.jt < this.AIR * .7) { if (p.jt > this.AIR * .4) p.queued = true; return; }
+    // nhảy tiếp khi còn trên không: bắt đầu từ độ cao hiện tại, không bị giật xuống đất
+    const cur = p.jt >= 0 ? clamp(p.jy / this.jumpH(), 0, 1) : 0;
+    p.jt = this.AIR * .12 * (1 - Math.sqrt(1 - cur)); p.queued = false; SFX.jump();
   },
 
   // ---------- chuỗi vật cản / hoa quả (chung cho cả hai làn) ----------
@@ -105,6 +108,7 @@ const GAME = {
         const f = t < .12 ? 1 - Math.pow(1 - t / .12, 2) : t < .62 ? 1 : 1 - Math.pow((t - .62) / .38, 2);
         p.jy = t >= 1 ? 0 : H0 * f;
         if (t >= 1) { p.jt = -1; p.jy = 0; }
+        if (p.queued && p.jt >= this.AIR * .7) this.jump(i);
       }
       // va chạm: hộp của khủng long so với từng vật
       const dx0 = this.dinoX(), gy = this.groundY(i);

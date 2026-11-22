@@ -216,8 +216,9 @@ class Tracker {
     this.baseline = null; this.rise = 0; this.torso = .25; this.armed = true;
     this.bArmed = true; this.prev = null; this.motion = 0;
     this.kneeUp = [false, false]; this.thigh = [null, null]; this.kneesVisible = false;
+    this.lastY = null; this.lastT = 0; this.vy = 0; this.offT = 0; this.trunkOff = null;
   }
-  miss() { this.seen = false; this.ok = false; this.prev = null; this.motion *= .5; }
+  miss() { this.seen = false; this.ok = false; this.prev = null; this.motion *= .5; this.lastY = null; this.vy = 0; }
   update(lm) {
     const ev = { jump: false, steps: 0, bounce: false };
     const now = performance.now() / 1000;
@@ -225,7 +226,8 @@ class Tracker {
     this.lm = lm; this.seen = true;
     this.cx = centerX(lm);
     const vis = i => (lm[i].visibility ?? 1) > .5;
-    this.ok = vis(11) && vis(12) && vis(23) && vis(24);
+    const hipsOk = vis(23) && vis(24), shOk = vis(11) && vis(12);
+    this.ok = shOk && hipsOk;
     if (this.prev) {
       let s = 0, n = 0;
       for (const i of [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26]) {
@@ -234,19 +236,44 @@ class Tracker {
       if (n) this.motion = this.motion * .55 + (s / n / this.torso) * .45;
     }
     this.prev = lm.map(p => ({ x: p.x, y: p.y }));
-    if (!this.ok) { this.seenSince = now; return ev; }
-    const shY = (lm[11].y + lm[12].y) / 2, hipY = (lm[23].y + lm[24].y) / 2;
-    this.torso = this.torso * .9 + Math.max(.05, hipY - shY) * .1;
-    if (this.baseline === null) this.baseline = hipY;
-    this.rise = this.baseline - hipY;
+    if (!shOk) { this.seenSince = now; this.lastY = null; return ev; }
+    const shY = (lm[11].y + lm[12].y) / 2;
+    if (hipsOk) {
+      const hipY = (lm[23].y + lm[24].y) / 2;
+      this.torso = this.torso * .9 + Math.max(.05, hipY - shY) * .1;
+    } else this.seenSince = now;
+    // Điểm thân: giữa vai và hông (đứng sát camera mất hông thì dùng vai,
+    // vẫn giữ đúng mốc nhờ nhớ khoảng lệch vai–thân lần cuối thấy hông).
+    let y;
+    if (hipsOk) { y = (shY + (lm[23].y + lm[24].y) / 2) / 2; this.trunkOff = y - shY; }
+    else y = shY + (this.trunkOff ?? this.torso * .5);
+    // vận tốc đi lên (đơn vị: chiều dài thân / giây)
+    if (this.lastY !== null) {
+      const dt = Math.max(.016, Math.min(.2, now - this.lastT));
+      const v = (this.lastY - y) / dt / this.torso;
+      this.vy = this.vy * .4 + v * .6;
+    }
+    this.lastY = y; this.lastT = now;
+    if (this.baseline === null) this.baseline = y;
+    this.rise = this.baseline - y;
     const th = this.torso * G.sens;
-    if (Math.abs(this.rise) < this.torso * .08) this.baseline += (hipY - this.baseline) * .08;
-    else if (this.rise < 0) this.baseline += (hipY - this.baseline) * .05;
-    else this.baseline += (hipY - this.baseline) * .004;
-    if (this.armed && this.rise > th) { ev.jump = true; this.armed = false; }
-    if (!this.armed && this.rise < th * .35) this.armed = true;
+    // mốc đứng yên: chỉ bám nhanh khi thân đang đứng im — đang bật lên thì không
+    // được kéo mốc theo, kẻo "ăn" mất độ cao của cú nhảy thấp
+    const still = Math.abs(this.vy) < .35;
+    if (still && Math.abs(this.rise) < this.torso * .08) this.baseline += (y - this.baseline) * .08;
+    else if (this.rise < 0) this.baseline += (y - this.baseline) * (still ? .05 : .02);
+    else this.baseline += (y - this.baseline) * .004;
+    // Nhảy: nâng thân đủ cao, HOẶC bật lên nhanh dù chưa cao lắm (trẻ nhỏ nhảy thấp)
+    const jTh = th * .7;
+    if (this.armed && (this.rise > jTh || (this.rise > jTh * .45 && this.vy > .8))) { ev.jump = true; this.armed = false; this.offT = now; }
+    if (!this.armed) {
+      if (this.rise < jTh * .4 || this.vy < -1.0) this.armed = true;
+      // thân "nổi" lâu không hạ (bé lùi ra xa camera) — đó không phải nhảy, lấy lại mốc
+      else if (now - this.offT > 1.2) { this.baseline = y; this.armed = true; }
+    }
     if (this.bArmed && this.rise > this.torso * .06) { ev.bounce = true; this.bArmed = false; }
     if (!this.bArmed && this.rise < this.torso * .02) this.bArmed = true;
+    if (!hipsOk) return ev;
     const kTh = G.sens * 1.75;
     this.kneesVisible = vis(25) && vis(26);
     [[0, 25, 23], [1, 26, 24]].forEach(([k, ki, hi]) => {
@@ -373,46 +400,75 @@ const HandNav = {
   enabled: true, x: 0, y: 0, has: false, fist: false, fistFrames: 0, latched: false,
   hoverEl: null, hoverT: 0, lockEl: null, flash: 0, lostT: 0, DWELL: 2.0,
   active() { return this.enabled && G.camReady && (!CUR || G.state === 'menu' || G.state === 'end'); },
-  pickHand() {
-    // người gần camera nhất (thân to nhất)
-    let best = null, bs = 0;
-    for (const lm of allPoses) {
-      const s = Math.abs(lm[23].y - lm[11].y) + Math.abs(lm[24].y - lm[12].y);
-      if (s > bs) { bs = s; best = lm; }
+  // Bé đang điều khiển: giữ cố định (theo vị trí thân + tay nào) cho tới khi
+  // bé đó hạ tay xuống một lúc — tay người khác giơ lên không cướp được con trỏ.
+  ctrl: null, ctrlLm: null,
+  raisedHands(lm) {
+    const vis = k => (lm[k].visibility ?? 1) > .35;
+    if (!vis(11) || !vis(12)) return null;
+    const sx = 1 - (lm[11].x + lm[12].x) / 2, sy = (lm[11].y + lm[12].y) / 2;
+    const T = Math.max(.08, Math.abs(((lm[23].y + lm[24].y) / 2) - sy));
+    const hipY = sy + T, hands = [];
+    for (const [wr, ix] of [[15, 19], [16, 20]]) {
+      if (!vis(wr)) continue;
+      const f = vis(ix) ? { x: (lm[wr].x + lm[ix].x) / 2, y: (lm[wr].y + lm[ix].y) / 2 } : lm[wr];
+      if (f.y > hipY - T * .15) continue;                       // tay đang buông thõng — bỏ qua
+      hands.push({ wr, x: f.x, y: f.y, raw: lm[wr], h: (sy - f.y) / T });
     }
+    return { sx, sy, T, size: T, hands };
+  },
+  toPick(b, w) {
+    // quy đổi theo tầm với của tay: cả màn hình nằm gọn trong vòng tay bé
+    const nx = clamp(((1 - w.x) - (b.sx - 1.5 * b.T)) / (3.0 * b.T), 0, 1);
+    const ny = clamp((w.y - (b.sy - 1.3 * b.T)) / (2.2 * b.T), 0, 1);
+    return { nx, ny, ix: 1 - w.raw.x, iy: w.raw.y };
+  },
+  pickHand() {
+    const bodies = [];
+    for (const lm of allPoses) { const b = this.raisedHands(lm); if (b) { b.lm = lm; bodies.push(b); } }
+    const c = this.ctrl;
+    if (c && c.kind === 'pose') {
+      // tìm lại đúng bé cũ (thân gần chỗ cũ nhất)
+      let me = null, bd = .18;
+      for (const b of bodies) { const d = Math.abs(b.sx - c.sx); if (d < bd) { bd = d; me = b; } }
+      if (me) {
+        c.sx = me.sx; this.ctrlLm = me.lm;
+        const w = me.hands.find(h => h.wr === c.wr) || me.hands[0];   // cùng bé đổi tay thì vẫn được
+        if (w) { c.wr = w.wr; c.lost = 0; return this.toPick(me, w); }
+      } else this.ctrlLm = null;
+      return null;                         // chờ bé đó giơ tay lại (update() sẽ nhả khoá sau một lúc)
+    }
+    if (c && c.kind === 'hand') {
+      let h = null, bd = .2;
+      for (const x of handsSeen) { const d = Math.hypot(x.cx - c.x, x.cy - c.y); if (d < bd) { bd = d; h = x; } }
+      if (h) { c.x = h.cx; c.y = h.cy; c.lost = 0; return { nx: clamp((h.cx - .15) / .7, 0, 1), ny: clamp((h.cy - .1) / .7, 0, 1), ix: h.x, iy: h.y, fist: h.fist }; }
+      return null;
+    }
+    // Chưa ai điều khiển: chọn bàn tay giơ cao nhất (so với vai của chính bé đó)
+    let best = null;
+    for (const b of bodies) for (const w of b.hands) if (!best || w.h > best.w.h) best = { b, w };
     if (best) {
-      const vis = k => (best[k].visibility ?? 1) > .35;
-      const sx = 1 - (best[11].x + best[12].x) / 2, sy = (best[11].y + best[12].y) / 2;
-      const T = Math.max(.08, Math.abs(((best[23].y + best[24].y) / 2) - sy));
-      const hipY = sy + T;
-      let w = null;
-      for (const [wr, ix] of [[15, 19], [16, 20]]) {
-        if (!vis(wr)) continue;
-        const f = vis(ix) ? { x: (best[wr].x + best[ix].x) / 2, y: (best[wr].y + best[ix].y) / 2 } : best[wr];
-        if (f.y > hipY - T * .15) continue;                       // tay đang buông thõng — bỏ qua
-        if (!w || f.y < w.y) w = { x: f.x, y: f.y, raw: best[wr] };
-      }
-      if (w) {
-        // quy đổi theo tầm với của tay: cả màn hình nằm gọn trong vòng tay bé
-        const nx = clamp(((1 - w.x) - (sx - 1.5 * T)) / (3.0 * T), 0, 1);
-        const ny = clamp((w.y - (sy - 1.3 * T)) / (2.2 * T), 0, 1);
-        return { nx, ny, ix: 1 - w.raw.x, iy: w.raw.y };
-      }
+      this.ctrl = { kind: 'pose', sx: best.b.sx, wr: best.w.wr, lost: 0 };
+      this.ctrlLm = best.b.lm;
+      return this.toPick(best.b, best.w);
     }
     // Không thấy dáng người (ngồi sát camera) — dùng thẳng bàn tay nhận được
-    if (handsSeen.length) {
+    if (!bodies.length && handsSeen.length) {
       const h = handsSeen.reduce((a, b) => (b.cy < a.cy ? b : a));
+      this.ctrl = { kind: 'hand', x: h.cx, y: h.cy, lost: 0 }; this.ctrlLm = null;
       return { nx: clamp((h.cx - .15) / .7, 0, 1), ny: clamp((h.cy - .1) / .7, 0, 1), ix: h.x, iy: h.y, fist: h.fist };
     }
     return null;
   },
   update(dt) {
     this.flash = Math.max(0, this.flash - dt);
-    if (!this.active()) { this.has = false; this.setHover(null); return; }
+    if (!this.active()) { this.has = false; this.ctrl = null; this.ctrlLm = null; this.setHover(null); return; }
     const p = this.pickHand();
     if (!p) {
       this.lostT += dt;
       if (this.lostT > .4) { this.has = false; this.setHover(null); }
+      // bé điều khiển hạ tay / ra khỏi khung đủ lâu thì nhường cho bé khác
+      if (this.lostT > 1.0) { this.ctrl = null; this.ctrlLm = null; }
       return;
     }
     this.lostT = 0;
@@ -458,6 +514,8 @@ const HandNav = {
   },
   draw() {
     hctx.clearRect(0, 0, W, H);
+    if (!this.active()) return;
+    if (this.ctrlLm) this.drawCtrl(this.ctrlLm);
     if (!this.has) return;
     const r = Math.min(W, H) * .045, x = this.x, y = this.y;
     // vòng đếm giữ yên
@@ -470,6 +528,24 @@ const HandNav = {
     hctx.beginPath(); hctx.arc(x, y, r, 0, 7); hctx.fill(); hctx.stroke();
     hctx.font = emojiFont(r * 1.2); hctx.textAlign = 'center'; hctx.textBaseline = 'middle';
     hctx.fillText(this.fist ? '✊' : '✋', x, y + r * .05);
+  },
+  // Viền mờ quanh bé đang điều khiển (vẽ đúng chỗ bé đứng trong khung camera)
+  drawCtrl(lm) {
+    const c = hctx, lw = H * .035;
+    c.save();
+    c.globalAlpha = this.has ? .3 : .15;
+    drawSkel(lm, camToScreen, '#ffffff', lw, c);
+    c.globalAlpha = this.has ? .55 : .25;
+    drawSkel(lm, camToScreen, '#ffeb3b', lw * .3, c);
+    c.restore();
+    if (!this.has) return;
+    const [hx, hy] = camToScreen(lm[0]);
+    c.save(); c.globalAlpha = .85;
+    c.font = `800 ${H * .028}px system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'bottom';
+    c.lineWidth = H * .006; c.strokeStyle = '#fff'; c.fillStyle = '#e65100';
+    const ty = Math.max(H * .04, hy - H * .07);
+    c.strokeText('✋ Bạn này đang chọn', hx, ty); c.fillText('✋ Bạn này đang chọn', hx, ty);
+    c.restore();
   }
 };
 
@@ -512,6 +588,9 @@ function drawCam(x, y, w, big = false, zones = true, c = ctx) {
   const map = p => [x + (1 - p.x) * w, y + p.y * h];
   for (const lm of allPoses) {
     const i = CUR ? trackerIndexOf(lm) : -1;
+    if (lm === HandNav.ctrlLm && HandNav.active()) {
+      c.save(); c.globalAlpha = .45; drawSkel(lm, map, '#ffeb3b', big ? 14 : 8, c); c.restore();
+    }
     drawSkel(lm, map, i >= 0 ? COLORS[i] : '#ffb74d', big ? 5 : 2.5, c);
   }
   c.restore();
