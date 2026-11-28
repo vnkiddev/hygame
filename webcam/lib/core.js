@@ -596,7 +596,7 @@ function drawCam(x, y, w, big = false, zones = true, c = ctx) {
     if (lm === HandNav.ctrlLm && HandNav.active()) {
       c.save(); c.globalAlpha = .45; drawSkel(lm, map, '#ffeb3b', big ? 14 : 8, c); c.restore();
     }
-    drawSkel(lm, map, i >= 0 ? COLORS[i] : '#ffb74d', big ? 5 : 2.5, c);
+    drawSkel(lm, map, i >= 0 && !CUR.teamPlay ? COLORS[i] : '#ffb74d', big ? 5 : 2.5, c);
   }
   c.restore();
 }
@@ -666,11 +666,17 @@ function drawReady() {
   const msg = CUR.readyMsg ? CUR.readyMsg() : G.N === 1 ? 'Đứng vào giữa khung hình nhé!' : CUR.freeRoam ? (G.N === 3 ? 'Ba' : 'Hai') + ' bé cùng đứng vào khung hình nhé!' : 'Mỗi bé đứng vào 1 ô màu của mình!';
   outlined(msg, W / 2, H * .07, H * .055, '#ffeb3b', '#000');
   drawCam(x, y, w, true, !CUR.freeRoam);
-  const zw = w / G.N;
-  for (let i = 0; i < G.N; i++) {
-    const okp = TR[i].seenFor() > .5;
-    ctx.font = emojiFont(h * .12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(okp ? '✅' : '⏳', x + (i + .5) * zw, y + h * .85);
+  if (CUR.freeRoam) {
+    // chơi chung một khung (không chia ô): chỉ báo đã thấy mấy bé
+    const n = TR.slice(0, G.N).filter(t => t.seenFor() > .5).length;
+    outlined(`${n === G.N ? '✅' : '⏳'} Đã thấy ${n}/${G.N} bé`, x + w / 2, y + h * .9, h * .07, '#fff', '#000');
+  } else {
+    const zw = w / G.N;
+    for (let i = 0; i < G.N; i++) {
+      const okp = TR[i].seenFor() > .5;
+      ctx.font = emojiFont(h * .12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(okp ? '✅' : '⏳', x + (i + .5) * zw, y + h * .85);
+    }
   }
   if (CUR.drawReadyExtra) CUR.drawReadyExtra(x, y, w, h);
   outlined(CUR.readyHint ? CUR.readyHint() : 'Thấy đủ người sẽ tự bắt đầu · Enter để bắt đầu luôn', W / 2, y + h + H * .045, H * .03, '#fff', '#000', 'center', 'middle', 700);
@@ -769,6 +775,7 @@ function endGame(title, rows, sub = '') {
   for (let k = 0; k < 6; k++) burst(rand(W * .1, W * .9), rand(H * .1, H * .4), 20, undefined, 1.3);
   $('eTitle').textContent = title;
   $('eBody').innerHTML = rows.map((r, k) =>
+    r.team ? `<div>${r.text}</div>` :             // điểm chung cả đội: không tên P1/P2
     `<div>${rows.length > 1 && !r.noMedal ? (MEDALS[k] || '') : ''}<span class="chip" style="background:${COLORS[r.i]}"></span>` +
     `<span style="color:${DARKS[r.i]}">${G.N > 1 ? PNAME[r.i] + ':' : ''}</span> ${r.text}</div>`).join('') +
     (sub ? `<div class="sub">${sub}</div>` : '');
