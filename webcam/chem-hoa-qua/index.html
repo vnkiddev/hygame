@@ -248,10 +248,7 @@ const GAME = {
           ctx.beginPath(); ctx.arc(it.x, it.y, it.r * (1.25 + .08 * Math.sin(G.t * 8)), k / 6 * 6.283 + G.t * 3, (k + 1) / 6 * 6.283 + G.t * 3); ctx.stroke();
         }
       }
-      ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(it.rot);
-      ctx.font = emojiFont(it.r * 2);
-      ctx.fillText(it.bomb ? '💣' : it.f.e, 0, 0);
-      ctx.restore();
+      drawEmoji(it.bomb ? '💣' : it.f.e, it.x, it.y, it.r * 2, it.rot);
       if (it.bomb && Math.sin(G.t * 30) > 0) { ctx.fillStyle = '#ffeb3b'; ctx.beginPath(); ctx.arc(it.x + it.r * .5, it.y - it.r * .7, it.r * .15, 0, 7); ctx.fill(); }
     }
     // nửa quả: cắt emoji làm đôi theo đường chém
@@ -261,7 +258,7 @@ const GAME = {
       ctx.save(); ctx.rotate(h.cutAng - h.rot);
       ctx.beginPath(); ctx.rect(-h.r * 2, h.side > 0 ? 0 : -h.r * 2, h.r * 4, h.r * 2); ctx.restore();
       ctx.clip();
-      ctx.font = emojiFont(h.r * 2); ctx.fillText(h.e, 0, 0);
+      drawEmoji(h.e, 0, 0, h.r * 2);
       ctx.restore();
     }
     // vệt dao

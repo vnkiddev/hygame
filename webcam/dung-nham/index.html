@@ -18,15 +18,15 @@
 const COLS = 4;
 const GAME = {
   title: 'Sàn Dung Nham',
-  desc: 'Sàn chia <b>4 ô</b>. Ô nào <b>nóng đỏ lên</b> thì chạy ngay sang ô khác! 🏃<br>Ô đó sẽ bốc lửa một lúc 🔥 · Mỗi lượt không bị bỏng được +1. 10 lượt (1 phút), ai nhiều điểm nhất thắng!',
+  desc: 'Sàn chia <b>4 ô</b>. Ô nào <b>nóng đỏ lên</b> thì chạy ngay sang ô khác! 🏃<br>Ô đó sẽ bốc lửa một lúc 🔥 · Mỗi lượt không bị bỏng được +1. Hết 60 giây, ai nhiều điểm nhất thắng!',
   keys: 'Không có camera: bấm vào ô để P1 chạy tới · A/S = P1 trái/phải · K/L = P2 trái/phải',
   tune: 'lava',
   camOff: true,
   freeRoam: true,
-  ROUNDS: 10, BURN: 2.8, COOL: .9,   // 10 lượt ≈ 60 giây
+  DUR: 60, BURN: 2.8, COOL: .9,      // 60 giây, chơi được bao nhiêu lượt thì tính bấy nhiêu
   menuInit() { cv.addEventListener('pointerdown', e => this.click(e.clientX)); },
   reset(N) {
-    this.N = N; this.round = 0; this.score = Array(N).fill(0); this.best = 0;
+    this.N = N; this.round = 0; this.doneRounds = 0; this.time = this.DUR; this.score = Array(N).fill(0); this.best = 0;
     this.phase = null; this.lastCols = []; this.flames = []; this.burnedNow = Array(N).fill(false);
     this.ouchT = Array(N).fill(0); this.banner = null;
     // vị trí khi chơi không camera: mỗi bé đứng một ô
@@ -55,17 +55,18 @@ const GAME = {
   },
   nextRound() {
     this.round++;
-    if (this.round > this.ROUNDS) return this.finish();
     const pool = [...Array(COLS).keys()].filter(c => !this.lastCols.includes(c));
     const c = pool[Math.random() * pool.length | 0];
     this.lastCols = [c];
     // lượt đầu nóng 3 giây, càng về sau càng nhanh (tối thiểu 1.6 giây) — cả trận ≈ 60 giây
     const heat = Math.max(1.6, 3.0 - (this.round - 1) * .15);
     this.phase = { kind: 'heat', col: c, t: 0, dur: heat, tick: 0, burned: Array(this.N).fill(false), seen: Array(this.N).fill(false) };
-    BGM.setFast(false);
+    BGM.setFast(this.time <= 10);
   },
   update(dt) {
     const ph = this.phase; if (!ph) return;
+    this.time -= dt;
+    if (this.time <= 0) { this.time = 0; return this.finish(); }
     ph.t += dt;
     const p = Math.min(1, ph.t / ph.dur);
     for (let i = 0; i < this.N; i++) this.ouchT[i] = Math.max(0, this.ouchT[i] - dt);
@@ -92,7 +93,7 @@ const GAME = {
         }
       }
       if (p >= 1) {
-        ph.kind = 'cool'; ph.t = 0; ph.dur = this.COOL; BGM.setFast(false);
+        ph.kind = 'cool'; ph.t = 0; ph.dur = this.COOL; BGM.setFast(this.time <= 10); this.doneRounds++;
         this.burnedNow.fill(false);
         let anySafe = false;
         for (let i = 0; i < this.N; i++) {
@@ -116,10 +117,10 @@ const GAME = {
     if (this.N === 1) {
       const sc = this.score[0], best = store.get('kg_lava_best', 0);
       if (sc > best) store.set('kg_lava_best', sc);
-      return endGame(sc >= this.ROUNDS ? '🏆 Không bỏng lần nào!' : '🎉 Xong rồi!', [{ i: 0, text: `Thoát được ${sc}/${this.ROUNDS} lượt 🌋` }],
-        sc > best ? '🏆 Kỷ lục mới!' : `Kỷ lục: ${best}/${this.ROUNDS}`);
+      return endGame(sc > 0 && sc >= this.doneRounds ? '🏆 Không bỏng lần nào!' : '🎉 Hết giờ!', [{ i: 0, text: `Thoát được ${sc} lượt 🌋` }],
+        sc > best ? '🏆 Kỷ lục mới!' : `Kỷ lục: ${best} lượt`);
     }
-    endVersus(this.score, s => `${s}/${this.ROUNDS} lượt`);
+    endVersus(this.score, s => `${s} lượt`);
   },
 
   // ---------- vẽ ----------
@@ -223,7 +224,7 @@ const GAME = {
     }
     // thanh trên
     ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(0, 0, W, top);
-    outlined(`🌋 Lượt ${clamp(this.round, 1, this.ROUNDS)}/${this.ROUNDS}`, W / 2, top / 2, H * .055, '#bf360c');
+    outlined(`⏱ ${Math.ceil(this.time)}`, W / 2, top / 2, H * .06, this.time <= 10 ? '#e53935' : '#bf360c');
     if (N === 1) outlined(`⭐ ${this.score[0]}`, H * .03, top / 2, H * .06, '#e65100', '#fff', 'left');
     else for (let i = 0; i < N; i++) {
       const zx = i === 0 ? W * .14 : W * .86, fs = H * .05;

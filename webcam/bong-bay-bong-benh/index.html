@@ -26,7 +26,7 @@ const GAME = {
   camOff: true,
   DUR: 60,
   reset(N) {
-    this.N = N; this.time = this.DUR; this.lastW = {}; this.hands = []; this.trail = [];
+    this.N = N; this.time = this.DUR; this.fast = false; this.lastW = {}; this.hands = []; this.trail = [];
     this.b = { x: W / 2, y: H * .4, vx: 0, vy: 0, r: H * .11, hue: 0, hk: 0, sq: 0, sqA: 0, cool: 0, tilt: 0, face: 0 };
     this.clouds = Array.from({ length: 5 }, (_, k) => ({ x: Math.random(), y: rand(.08, .45), s: rand(.04, .07), v: rand(.008, .02) }));
     this.wind = Math.random() * 6;
@@ -51,6 +51,7 @@ const GAME = {
   update(dt) {
     this.time -= dt;
     if (this.time <= 0) { this.time = 0; return this.finish(); }
+    if (!this.fast && this.time <= 10) { this.fast = true; floatText(W / 2, H * .3, '⏱ Còn 10 giây!', '#e53935', .07); }
     const b = this.b;
     b.r = H * .11; b.cool = Math.max(0, b.cool - dt); b.face = Math.max(0, b.face - dt);
     // 1) cổ tay chạm bóng: đẩy theo hướng tay vung + hướng từ tay ra tâm bóng
@@ -173,8 +174,10 @@ const GAME = {
       ctx.beginPath(); ctx.arc(h.x, h.y, H * .032, 0, 7); ctx.fill(); ctx.stroke();
       ctx.font = emojiFont(H * .032); ctx.fillText('✋', h.x, h.y);
     }
+    // đồng hồ đếm lùi 60 giây
+    outlined(`⏱ ${Math.ceil(this.time)}`, W / 2, H * .06, H * .06, this.time <= 10 ? '#e53935' : '#1e3a5f');
     if (G.state === 'play' && this.DUR - this.time < 5)
-      outlined('Vỗ nhẹ cho bóng bay đi nào! 👋🎈', W / 2, H * .08, H * .045, '#fff', '#1e3a5f');
+      outlined('Vỗ nhẹ cho bóng bay đi nào! 👋🎈', W / 2, H * .15, H * .045, '#fff', '#1e3a5f');
   }
 };
 cv.addEventListener('pointerdown', e => GAME.click(e.clientX, e.clientY));

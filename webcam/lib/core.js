@@ -780,6 +780,33 @@ function outlined(txt, x, y, size, fill, stroke = '#fff', align = 'center', base
   ctx.strokeText(txt, x, y); ctx.fillStyle = fill; ctx.fillText(txt, x, y);
 }
 function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+// Emoji vẽ sẵn thành ảnh (vẽ lại nhanh hơn fillText nhiều) và có viền trắng +
+// bóng đổ nhẹ để nổi rõ trên nền camera. Mỗi emoji một ảnh, phóng to/nhỏ khi vẽ.
+const EMO = new Map(), EMO_BASE = 160;
+function emojiSprite(e) {
+  let c = EMO.get(e);
+  if (c) return c;
+  const S = EMO_BASE, pad = Math.ceil(S * .16), d = S + pad * 2, k = 2;
+  c = document.createElement('canvas'); c.width = c.height = d * k; c.size = d;
+  const x = c.getContext('2d'); x.scale(k, k);
+  x.font = emojiFont(S * .82); x.textAlign = 'center'; x.textBaseline = 'middle';
+  const cx = d / 2, cy = d / 2 + S * .04;
+  x.shadowColor = 'rgba(0,0,0,.45)'; x.shadowBlur = S * .07; x.shadowOffsetY = S * .04;
+  x.fillText(e, cx, cy);
+  x.shadowBlur = 0; x.shadowColor = '#fff';
+  const o = S * .045;
+  for (let a = 0; a < 12; a++) { x.shadowOffsetX = Math.cos(a / 12 * 6.283) * o * k; x.shadowOffsetY = Math.sin(a / 12 * 6.283) * o * k; x.fillText(e, cx, cy); }
+  x.shadowColor = 'transparent'; x.shadowOffsetX = x.shadowOffsetY = 0;
+  x.fillText(e, cx, cy);
+  EMO.set(e, c);
+  return c;
+}
+// size ≈ cỡ chữ đang dùng với emojiFont(size); vẽ giữa tâm (x, y)
+function drawEmoji(e, x, y, size, rot = 0, c = ctx) {
+  const sp = emojiSprite(e), w = sp.size * size / (EMO_BASE * .82);
+  if (rot) { c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(sp, -w / 2, -w / 2, w, w); c.restore(); }
+  else c.drawImage(sp, x - w / 2, y - w / 2, w, w);
+}
 function emojiFont(px) { return `${px}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; }
 
 // ---------- Màn chờ & đếm ngược ----------
@@ -922,8 +949,9 @@ function endVersus(scores, label) {
 // ---------- Vòng lặp ----------
 let tPrev = performance.now();
 function loop(now) {
-  const dt = Math.min(.05, (now - tPrev) / 1000); tPrev = now;
-  G.t += dt; G.stateT += dt;
+  // rdt = thời gian thật (máy chậm vẫn đúng giờ); dt = bước nhỏ cho chuyển động mượt
+  const rdt = Math.min(.25, Math.max(0, (now - tPrev) / 1000)), dt = Math.min(.05, rdt); tPrev = now;
+  G.t += rdt; G.stateT += rdt;
   detect();
   if (CUR && CUR.useMotion) Motion.update(now);
   HandNav.update(dt);
@@ -931,7 +959,8 @@ function loop(now) {
     if (CUR.preUpdate) CUR.preUpdate(dt);       // chạy mọi trạng thái (vd: chọn vai ở màn chờ)
     if (G.state === 'ready') updateReady(dt);
     if (G.state === 'countdown') updateCountdown();
-    if (G.state === 'play') CUR.update(dt);
+    // máy chậm (dưới 20 hình/giây): chia nhỏ bước để đồng hồ và vật bay vẫn theo đúng thời gian thật
+    for (let rem = rdt; rem > 1e-4 && G.state === 'play'; rem -= .05) CUR.update(Math.min(.05, rem));
     ctx.clearRect(0, 0, W, H);
     CUR.draw(dt);
     if (G.state === 'play' && G.showCam && G.camReady && CUR.camRect !== null) {

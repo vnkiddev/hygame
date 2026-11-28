@@ -185,8 +185,10 @@ const GAME = {
       ctx.beginPath(); ctx.arc(r.x, r.y, H * (r.big ? .009 : .006), 0, 7); ctx.fill();
     }
     ctx.restore(); ctx.globalAlpha = 1;
+    // đồng hồ đếm lùi 60 giây
+    outlined(`⏱ ${Math.ceil(this.time)}`, W / 2, H * .06, H * .06, this.time <= 10 ? '#ff5252' : '#fff', '#1b1f4f');
     if (G.state === 'play' && this.DUR - this.time < 5)
-      outlined('Vẫy tay ở đâu, pháo hoa nổ ở đó! 👋🎆', W / 2, H * .1, H * .045, '#fff', '#1b1f4f');
+      outlined('Vẫy tay ở đâu, pháo hoa nổ ở đó! 👋🎆', W / 2, H * .15, H * .045, '#fff', '#1b1f4f');
   }
 };
 cv.addEventListener('pointerdown', e => GAME.pointer(e));
