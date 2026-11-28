@@ -14,11 +14,12 @@
 //  Luật chung: chơi 1 hoặc 2 người, có nhạc khi chơi, KHÔNG dùng giọng đọc.
 // =====================================================================
 
-const COLORS = ['#ff5a5f', '#3d8bff'];
-const DARKS  = ['#b83236', '#1f5fbf'];
-const LIGHTS = ['#ffe3e3', '#dfeaff'];
-const PNAME  = ['P1', 'P2'];
-const MAXP = 2;
+const COLORS = ['#ff5a5f', '#3d8bff', '#2fb36b'];
+const DARKS  = ['#b83236', '#1f5fbf', '#1d7a47'];
+const LIGHTS = ['#ffe3e3', '#dfeaff', '#dcf5e6'];
+const PNAME  = ['P1', 'P2', 'P3'];
+const MAXP = 3;                       // tối đa của lõi; mỗi trò tự đặt maxP (mặc định 2)
+const gameMaxP = () => (CUR && CUR.maxP) || 2;
 const $ = id => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -141,6 +142,10 @@ const TUNES = {
   pose: { bpm: 96, fast: 112, beat: 'soft', bass: ['C3', 'G2', 'A2', 'F2'],
     notes: 'E5 G5:.5 E5:.5 C5 G4 | D5 G5:.5 D5:.5 B4 G4 | C5 E5:.5 C5:.5 A4 E5 | F5:.5 E5:.5 D5:.5 C5:.5 A4 R | ' +
            'G5 E5:.5 G5:.5 C6 G5 | B4:.5 D5:.5 G5 D5 B4 | A4:.5 C5:.5 E5 A5 E5 | F5:.5 A5:.5 G5:.5 F5:.5 E5 R' },
+  // Mèo đuổi chuột: rón rén rồi rượt đuổi, tinh nghịch
+  cat: { bpm: 120, fast: 144, beat: 'pop', bass: ['D3', 'Bb2', 'C3', 'A2'],
+    notes: 'D5:.5 R:.5 F5:.5 R:.5 A5:.5 G5:.5 F5 | Bb4:.5 R:.5 D5:.5 R:.5 F5:.5 E5:.5 D5 | C5:.5 E5:.5 G5:.5 C6:.5 Bb5:.5 A5:.5 G5 | A4:.5 C#5:.5 E5:.5 A5:.5 G5 R | ' +
+           'F5:.5 E5:.5 D5:.5 F5:.5 A5 D6 | D5:.5 F5:.5 Bb5:.5 A5:.5 G5 F5 | E5:.5 G5:.5 C6:.5 G5:.5 E5 C5 | C#5:.5 E5:.5 G5:.5 E5:.5 D5 R' },
 };
 for (const k in TUNES) { TUNES[k].seq = parseTune(TUNES[k].notes); TUNES[k].bassF = TUNES[k].bass.map(nf); }
 
@@ -290,7 +295,7 @@ class Tracker {
   }
   seenFor() { return this.seen && this.ok ? performance.now() / 1000 - this.seenSince : 0; }
 }
-const TR = [new Tracker(), new Tracker()];
+const TR = [new Tracker(), new Tracker(), new Tracker()];
 // tâm thân người theo trục ngang, đã lật gương (0 = mép trái màn hình)
 function centerX(lm) { return 1 - (lm[11].x + lm[12].x + lm[23].x + lm[24].x) / 4; }
 
@@ -651,14 +656,14 @@ function emojiFont(px) { return `${px}px "Apple Color Emoji","Segoe UI Emoji","N
 
 // ---------- Màn chờ & đếm ngược ----------
 function updateReady(dt) {
-  const all = TR.slice(0, G.N).every(t => t.seenFor() > .5);
+  const all = TR.slice(0, G.N).every(t => t.seenFor() > .5) && (!CUR.readyOk || CUR.readyOk());
   G.readyHold = all ? G.readyHold + dt : 0;
-  if (G.readyHold > 1.2) { setState('countdown'); G.lastCount = null; }
+  if (G.readyHold > (CUR.readyHold || 1.2)) { setState('countdown'); G.lastCount = null; }
 }
 function drawReady() {
   ctx.fillStyle = 'rgba(10,20,40,.75)'; ctx.fillRect(0, 0, W, H);
   const w = Math.min(W * .72, H * .72 * camAspect()), h = w / camAspect(), x = (W - w) / 2, y = H * .14;
-  const msg = G.N === 1 ? 'Đứng vào giữa khung hình nhé!' : CUR.freeRoam ? 'Hai bé cùng đứng vào khung hình nhé!' : 'Mỗi bé đứng vào 1 ô màu của mình!';
+  const msg = CUR.readyMsg ? CUR.readyMsg() : G.N === 1 ? 'Đứng vào giữa khung hình nhé!' : CUR.freeRoam ? (G.N === 3 ? 'Ba' : 'Hai') + ' bé cùng đứng vào khung hình nhé!' : 'Mỗi bé đứng vào 1 ô màu của mình!';
   outlined(msg, W / 2, H * .07, H * .055, '#ffeb3b', '#000');
   drawCam(x, y, w, true, !CUR.freeRoam);
   const zw = w / G.N;
@@ -667,7 +672,8 @@ function drawReady() {
     ctx.font = emojiFont(h * .12); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(okp ? '✅' : '⏳', x + (i + .5) * zw, y + h * .85);
   }
-  outlined('Thấy đủ người sẽ tự bắt đầu · Enter để bắt đầu luôn', W / 2, y + h + H * .045, H * .03, '#fff', '#000', 'center', 'middle', 700);
+  if (CUR.drawReadyExtra) CUR.drawReadyExtra(x, y, w, h);
+  outlined(CUR.readyHint ? CUR.readyHint() : 'Thấy đủ người sẽ tự bắt đầu · Enter để bắt đầu luôn', W / 2, y + h + H * .045, H * .03, '#fff', '#000', 'center', 'middle', 700);
 }
 function updateCountdown() {
   const n = 3 - Math.floor(G.stateT);
@@ -695,6 +701,7 @@ function buildOverlays(game) {
     <div class="row" id="pcRow">
       <button class="btn" data-n="1">🧒 1 người</button>
       <button class="btn" data-n="2">🧒🧒 2 người</button>
+      <button class="btn" data-n="3">🧒🧒🧒 3 người</button>
     </div>
     <div class="lbl">Nhạc nền</div>
     <div class="row" id="bgmRow">
@@ -727,9 +734,9 @@ function buildOverlays(game) {
   document.body.append(menu, end);
 }
 function selectN(n) {
-  G.N = clamp(n, 1, MAXP);
+  G.N = clamp(n, 1, gameMaxP());
   document.querySelectorAll('#pcRow .btn').forEach(b => b.classList.toggle('sel', +b.dataset.n === G.N));
-  store.set('kg_players', G.N);
+  if (n <= gameMaxP()) store.set('kg_players', G.N);
   if (G.state === 'menu') CUR.reset(G.N);
 }
 function fullscreen() { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); }
@@ -753,7 +760,7 @@ function toMenu() {
   $('end').classList.add('hidden'); $('menu').classList.remove('hidden');
   CUR.reset(G.N);
 }
-const MEDALS = ['🥇', '🥈'];
+const MEDALS = ['🥇', '🥈', '🥉'];
 // rows: [{i, text}] đã sắp xếp
 function endGame(title, rows, sub = '') {
   CUR.stop && CUR.stop();
@@ -762,7 +769,7 @@ function endGame(title, rows, sub = '') {
   for (let k = 0; k < 6; k++) burst(rand(W * .1, W * .9), rand(H * .1, H * .4), 20, undefined, 1.3);
   $('eTitle').textContent = title;
   $('eBody').innerHTML = rows.map((r, k) =>
-    `<div>${rows.length > 1 ? (MEDALS[k] || '') : ''}<span class="chip" style="background:${COLORS[r.i]}"></span>` +
+    `<div>${rows.length > 1 && !r.noMedal ? (MEDALS[k] || '') : ''}<span class="chip" style="background:${COLORS[r.i]}"></span>` +
     `<span style="color:${DARKS[r.i]}">${G.N > 1 ? PNAME[r.i] + ':' : ''}</span> ${r.text}</div>`).join('') +
     (sub ? `<div class="sub">${sub}</div>` : '');
   setTimeout(() => { if (G.state === 'end') $('end').classList.remove('hidden'); }, 900);
@@ -784,6 +791,7 @@ function loop(now) {
   detect();
   HandNav.update(dt);
   if (CUR) {
+    if (CUR.preUpdate) CUR.preUpdate(dt);       // chạy mọi trạng thái (vd: chọn vai ở màn chờ)
     if (G.state === 'ready') updateReady(dt);
     if (G.state === 'countdown') updateCountdown();
     if (G.state === 'play') CUR.update(dt);
@@ -813,7 +821,7 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
   if (e.target && e.target.tagName === 'INPUT') return;
   if (G.state === 'menu') {
-    if (/^Digit[1-2]$/.test(e.code)) selectN(+e.code.slice(5));
+    if (/^Digit[1-3]$/.test(e.code)) selectN(+e.code.slice(5));
     if (e.code === 'Enter' && !$('go').disabled) startGame();
     if (e.code === 'Escape') location.href = '../';
     return;
@@ -841,8 +849,11 @@ function boot(game) {
   $('mTitle').textContent = game.title;
   $('mDesc').innerHTML = game.desc;
   $('mExtra').innerHTML = game.menuExtra || '';
-  $('mKeys').innerHTML = (game.keys ? game.keys + '<br>' : '') + '1/2 = số người · Enter = bắt đầu · ↑/↓ = độ nhạy · C = ẩn/hiện camera · M = nhạc · F = toàn màn hình · Esc = menu';
-  document.querySelectorAll('#pcRow .btn').forEach(b => b.onclick = () => selectN(+b.dataset.n));
+  $('mKeys').innerHTML = (game.keys ? game.keys + '<br>' : '') + `1–${gameMaxP()} = số người · Enter = bắt đầu · ↑/↓ = độ nhạy · C = ẩn/hiện camera · M = nhạc · F = toàn màn hình · Esc = menu`;
+  document.querySelectorAll('#pcRow .btn').forEach(b => {
+    b.onclick = () => selectN(+b.dataset.n);
+    if (+b.dataset.n > gameMaxP()) b.remove();      // trò chỉ cho 2 người thì ẩn nút 3 người
+  });
   // nhạc nền: chọn kiểu nào thì nghe thử luôn 3 giây
   const selB = () => document.querySelectorAll('#bgmRow .btn').forEach(b => b.classList.toggle('sel', b.dataset.b === BGM.mode));
   document.querySelectorAll('#bgmRow .btn').forEach(b => b.onclick = () => {

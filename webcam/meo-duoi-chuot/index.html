@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mèo Đuổi Chuột</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐱</text></svg>">
+<link rel="stylesheet" href="../lib/core.css">
+</head>
+<body>
+<script src="../lib/core.js"></script>
+<script>
+// ================= MÈO ĐUỔI CHUỘT =================
+// 1–3 bé. Ở màn chuẩn bị, bé nào muốn làm CHUỘT thì đặt hai tay lên đầu
+// như hai tai chuột (làm lại lần nữa để đổi về mèo). Các bé còn lại là MÈO.
+// Khi chơi: mặt mèo 🐱 hiện trên đầu bé làm mèo, mặt chuột 🐭 trên bé làm chuột.
+// Luôn có thêm một con chuột 🐁 chạy lung tung trên màn hình.
+// Mèo chạm tay (hoặc chân) vào chuột — cả chuột chạy lẫn bé làm chuột — là
+// bắt được: kêu "chít chít" và mèo được +1. Bé làm chuột thì lượm phô mai 🧀.
+
+const GAME = {
+  title: 'Mèo Đuổi Chuột',
+  desc: 'Các bé làm <b>mèo 🐱</b> chạm tay vào <b>chuột 🐭</b> để bắt — mỗi lần bắt được nghe <b>chít chít!</b><br>' +
+        'Bé nào muốn làm <b>chuột</b>: ở màn chuẩn bị <b>đặt hai tay lên đầu</b> như hai tai chuột. Chuột thì né mèo và lượm 🧀. Chơi 60 giây.',
+  keys: 'Không có camera: rê chuột máy tính để làm mèo bắt chuột',
+  tune: 'cat',
+  camOff: true,
+  freeRoam: true,
+  maxP: 3,
+  DUR: 60,
+  SAFE: 2.5,            // bé làm chuột vừa bị bắt thì được che chắn vài giây
+  get readyHold() { return this.N > 1 ? 4 : 1.2; },   // nhiều bé: chờ lâu hơn để kịp chọn vai
+
+  menuInit() {
+    cv.addEventListener('pointermove', e => { this.ptr = { x: e.clientX, y: e.clientY }; });
+  },
+  reset(N) {
+    this.N = N; this.time = this.DUR; this.fast = false;
+    this.role = Array(N).fill('cat');
+    this.earsT = Array(N).fill(0); this.earsLatch = Array(N).fill(false);
+    this.score = Array(N).fill(0);       // mèo: số chuột bắt được
+    this.caught = Array(N).fill(0);      // chuột: số lần bị bắt
+    this.cheeseN = Array(N).fill(0);     // chuột: số phô mai lượm được
+    this.safe = Array(N).fill(0);
+    this.mouse = null; this.respawnT = .4;
+    this.cheese = null; this.cheeseT = 1.5;
+    BGM.setFast(false);
+  },
+
+  // ---------- âm thanh ----------
+  squeak() {     // chít chít!
+    [0, .14].forEach(w => { tone(2300, .07, 'sine', .2, 3400, w); tone(3100, .05, 'triangle', .07, 2300, w + .03); });
+  },
+  meow() { tone(520, .16, 'triangle', .14, 820); tone(820, .32, 'triangle', .12, 430, .14); },
+
+  // ---------- chọn vai ở màn chuẩn bị ----------
+  // "tai chuột": cả hai cổ tay đưa lên ngang/trên đầu, sát hai bên đầu
+  ears(lm) {
+    const v = k => (lm[k].visibility ?? 1) > .4;
+    if (![0, 11, 12, 15, 16].every(v)) return false;
+    const sw = Math.abs(lm[11].x - lm[12].x), nose = lm[0];
+    return [15, 16].every(k => lm[k].y < nose.y + sw * .15 && Math.abs(lm[k].x - nose.x) < sw * 1.6);
+  },
+  preUpdate(dt) {
+    if (G.state !== 'ready' && G.state !== 'countdown') return;
+    if (this.N === 1) return;            // một bé thì luôn làm mèo
+    for (let i = 0; i < this.N; i++) {
+      const t = TR[i];
+      const on = t.seen && t.lm && this.ears(t.lm);
+      if (!on) { this.earsT[i] = 0; this.earsLatch[i] = false; continue; }
+      if (this.earsLatch[i]) continue;
+      this.earsT[i] += dt;
+      if (this.earsT[i] >= .5) {
+        this.earsLatch[i] = true; this.earsT[i] = 0;
+        this.role[i] = this.role[i] === 'cat' ? 'mouse' : 'cat';
+        if (this.role[i] === 'mouse') this.squeak(); else this.meow();
+        if (G.state === 'ready') G.readyHold = 0;     // đổi vai thì chờ thêm cho các bé kịp
+      }
+    }
+  },
+  readyOk() { return this.N === 1 || this.role.includes('cat'); },
+  readyMsg() {
+    return this.N === 1 ? 'Đứng vào khung hình — bé làm mèo 🐱 đi bắt chuột!'
+                        : 'Ai làm CHUỘT 🐭 thì đặt hai tay lên đầu làm tai chuột!';
+  },
+  readyHint() {
+    if (this.N === 1) return 'Thấy bé sẽ tự bắt đầu · Enter để bắt đầu luôn';
+    if (!this.role.includes('cat')) return 'Cần ít nhất 1 bé làm mèo 🐱 — đặt tay lên đầu lần nữa để đổi lại';
+    return 'Đặt tay lên đầu lần nữa để đổi mèo ↔ chuột · tự bắt đầu sau vài giây · Enter = bắt đầu luôn';
+  },
+  drawReadyExtra(x, y, w, h) {
+    const map = p => [x + (1 - p.x) * w, y + p.y * h];
+    for (let i = 0; i < this.N; i++) {
+      const t = TR[i]; if (!t.seen || !t.lm) continue;
+      const lm = t.lm, [hx, hy] = map(lm[0]);
+      const sw = Math.abs(lm[11].x - lm[12].x) * w;
+      const s = clamp(sw * 1.3, h * .09, h * .22);
+      const mouse = this.role[i] === 'mouse';
+      ctx.font = emojiFont(s); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const ey = Math.max(y + s * .55, hy);           // mặt mèo/chuột đè lên mặt bé, không lòi ra ngoài khung
+      ctx.fillText(mouse ? '🐭' : '🐱', hx, ey);
+      outlined(`${PNAME[i]} · ${mouse ? 'Chuột 🐭' : 'Mèo 🐱'}`, hx, y + h * .72, h * .055, COLORS[i], '#fff');
+      if (this.earsT[i] > 0) {     // vòng đếm khi đang giữ tư thế tai chuột
+        ctx.strokeStyle = '#ffeb3b'; ctx.lineWidth = h * .012; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(hx, ey, s * .7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, this.earsT[i] / .5)); ctx.stroke();
+      }
+    }
+  },
+
+  // ---------- bắt đầu ----------
+  start() {
+    if (!this.role.includes('cat')) this.role.fill('cat');
+    this.respawnT = .3;
+  },
+
+  // ---------- vị trí trên màn hình ----------
+  vis(lm, k) { return (lm[k].visibility ?? 1) > .4; },
+  // "móng vuốt": hai bàn tay (giữa cổ tay–ngón trỏ) và hai bàn chân
+  paws(i) {
+    if (!G.camReady) return (i === 0 && this.ptr) ? [{ x: this.ptr.x, y: this.ptr.y, hand: true }] : [];
+    const t = TR[i]; if (!t.seen || !t.lm) return [];
+    const lm = t.lm, out = [];
+    for (const [wr, ix] of [[15, 19], [16, 20]]) {
+      if (!this.vis(lm, wr)) continue;
+      const p = this.vis(lm, ix) ? { x: (lm[wr].x + lm[ix].x) / 2, y: (lm[wr].y + lm[ix].y) / 2 } : lm[wr];
+      const [x, y] = camToScreen(p); out.push({ x, y, hand: true });
+    }
+    for (const k of [27, 28]) if (this.vis(lm, k)) { const [x, y] = camToScreen(lm[k]); out.push({ x, y, hand: false }); }
+    return out;
+  },
+  // đầu + cỡ vai (px) để vẽ mặt mèo/chuột
+  head(i) {
+    const t = TR[i]; if (!G.camReady || !t.seen || !t.lm) return null;
+    const lm = t.lm;
+    if (!this.vis(lm, 0) || !this.vis(lm, 11) || !this.vis(lm, 12)) return null;
+    const [x, y] = camToScreen(lm[0]), [ax] = camToScreen(lm[11]), [bx] = camToScreen(lm[12]);
+    return { x, y, sw: Math.abs(ax - bx) };
+  },
+  // khung thân bé làm chuột (để mèo chạm vào)
+  body(i) {
+    const t = TR[i]; if (!G.camReady || !t.seen || !t.lm) return null;
+    const pts = [0, 11, 12, 13, 14, 23, 24].filter(k => this.vis(t.lm, k)).map(k => camToScreen(t.lm[k]));
+    if (pts.length < 3) return null;
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const h = this.head(i), pad = h ? h.sw * .2 : H * .03;
+    return { x0: Math.min(...xs) - pad, x1: Math.max(...xs) + pad, y0: Math.min(...ys) - (h ? h.sw * .5 : pad), y1: Math.max(...ys) + pad };
+  },
+  catPaws() {
+    const out = [];
+    for (let i = 0; i < this.N; i++) if (this.role[i] === 'cat') for (const p of this.paws(i)) out.push({ ...p, i });
+    return out;
+  },
+
+  // ---------- chuột chạy ----------
+  bounds() { return { x0: W * .05, x1: W * .95, y0: H * .3, y1: H * .88 }; },
+  mSize() { return H * .095; },
+  spawnMouse() {
+    const b = this.bounds(), cats = this.catPaws();
+    const ax = cats.length ? cats.reduce((s, p) => s + p.x, 0) / cats.length : W / 2;
+    const left = ax > W / 2;      // ra từ phía xa mèo
+    const x = left ? b.x0 : b.x1, y = rand(b.y0 + H * .05, b.y1);
+    this.mouse = { x, y, vx: 0, vy: 0, face: left ? 1 : -1, mode: 'wander', modeT: 0, stamina: 1.2,
+                   tx: rand(W * .25, W * .75), ty: rand(b.y0, b.y1), inv: .5, bob: 0, squeakT: 0 };
+    this.squeak();
+  },
+  updateMouse(dt, prog) {
+    const m = this.mouse, b = this.bounds(), paws = this.catPaws();
+    m.inv = Math.max(0, m.inv - dt); m.modeT -= dt; m.squeakT -= dt; m.bob += dt;
+    // vuốt mèo gần nhất
+    let near = null, nd = 1e9;
+    for (const p of paws) { const d = Math.hypot(p.x - m.x, p.y - m.y); if (d < nd) { nd = d; near = p; } }
+    let speed, dx = 0, dy = 0;
+    if (near && nd < H * .3 && m.stamina > 0 && m.mode !== 'tired') {
+      // hoảng — chạy ra xa vuốt mèo (lệch ngẫu nhiên chút cho khó đoán)
+      if (m.mode !== 'flee') { m.mode = 'flee'; m.jit = rand(-.6, .6); if (m.squeakT <= 0) { tone(2600, .05, 'sine', .1, 3300); m.squeakT = 1; } }
+      const a = Math.atan2(m.y - near.y, m.x - near.x) + m.jit;
+      dx = Math.cos(a); dy = Math.sin(a);
+      speed = W * (.24 + .1 * prog);
+      m.stamina -= dt;
+      if (m.stamina <= 0) { m.mode = 'tired'; m.modeT = rand(.9, 1.3); }    // chạy mệt thì chậm lại — cơ hội cho mèo
+    } else {
+      if (m.mode === 'tired' && m.modeT <= 0) m.mode = 'wander';
+      if (m.mode === 'flee') m.mode = 'wander';
+      m.stamina = Math.min(1.2, m.stamina + dt * .5);
+      if (m.mode === 'rest') { speed = 0; if (m.modeT <= 0) { m.mode = 'wander'; m.tx = rand(b.x0, b.x1); m.ty = rand(b.y0, b.y1); } }
+      else {
+        const d = Math.hypot(m.tx - m.x, m.ty - m.y);
+        if (d < H * .05 || m.modeT < -3) {
+          if (Math.random() < .45) { m.mode = 'rest'; m.modeT = rand(.5, 1.1); }     // dừng lại đánh hơi
+          else { m.tx = rand(b.x0, b.x1); m.ty = rand(b.y0, b.y1); m.modeT = 0; }
+        }
+        dx = (m.tx - m.x) / (d || 1); dy = (m.ty - m.y) / (d || 1);
+        speed = m.mode === 'tired' ? W * .05 : W * (.11 + .05 * prog);
+      }
+    }
+    // tăng/giảm tốc mượt
+    m.vx += (dx * speed - m.vx) * Math.min(1, dt * 8); m.vy += (dy * speed - m.vy) * Math.min(1, dt * 8);
+    m.x += m.vx * dt; m.y += m.vy * dt;
+    // chạm tường thì trượt dọc theo tường và đổi hướng
+    if (m.x < b.x0) { m.x = b.x0; m.vx = Math.abs(m.vx); if (m.mode === 'flee') m.jit = -m.jit; }
+    if (m.x > b.x1) { m.x = b.x1; m.vx = -Math.abs(m.vx); if (m.mode === 'flee') m.jit = -m.jit; }
+    if (m.y < b.y0) { m.y = b.y0; m.vy = Math.abs(m.vy); }
+    if (m.y > b.y1) { m.y = b.y1; m.vy = -Math.abs(m.vy); }
+    if (Math.abs(m.vx) > W * .01) m.face = m.vx > 0 ? 1 : -1;
+    // bị bắt?
+    if (m.inv <= 0) {
+      const r = this.mSize() * .55 + H * .04;
+      for (const p of paws) if (Math.hypot(p.x - m.x, p.y - m.y) < r) { this.catchMouse(p.i, m.x, m.y); break; }
+    }
+  },
+  catchMouse(i, x, y) {
+    this.score[i]++;
+    this.squeak(); SFX.pop();
+    burst(x, y, 18, ['#ffffff', '#bdbdbd', COLORS[i], '#ffd54f']);
+    floatText(x, y - H * .06, 'Chít chít! +1', COLORS[i], .06);
+    this.mouse = null; this.respawnT = rand(.7, 1.1);
+  },
+  catchKid(i, j) {
+    this.score[i]++; this.caught[j]++; this.safe[j] = this.SAFE;
+    this.squeak(); SFX.pop();
+    const h = this.head(j), x = h ? h.x : W / 2, y = h ? h.y : H / 2;
+    burst(x, y, 20, ['#ffffff', COLORS[i], COLORS[j], '#ffd54f']);
+    floatText(x, y - H * .1, `${PNAME[i]} bắt được ${PNAME[j]}! Chít chít!`, COLORS[i], .05);
+  },
+
+  // ---------- phô mai cho bé làm chuột ----------
+  updateCheese(dt) {
+    const mice = [...Array(this.N).keys()].filter(j => this.role[j] === 'mouse');
+    if (!mice.length) { this.cheese = null; return; }
+    if (!this.cheese) {
+      this.cheeseT -= dt;
+      if (this.cheeseT <= 0) {
+        const b = this.bounds();
+        this.cheese = { x: rand(b.x0 + W * .05, b.x1 - W * .05), y: rand(H * .2, H * .7), life: 7 };
+      }
+      return;
+    }
+    const c = this.cheese; c.life -= dt;
+    if (c.life <= 0) { this.cheese = null; this.cheeseT = rand(1, 2); return; }
+    for (const j of mice) for (const p of this.paws(j)) {
+      if (!p.hand || Math.hypot(p.x - c.x, p.y - c.y) > H * .09) continue;
+      this.cheeseN[j]++; SFX.eat();
+      floatText(c.x, c.y - H * .05, '🧀 +1', COLORS[j], .05);
+      this.cheese = null; this.cheeseT = rand(1.5, 3); return;
+    }
+  },
+
+  update(dt) {
+    this.time -= dt;
+    if (this.time <= 0) { this.time = 0; return this.finish(); }
+    if (!this.fast && this.time <= 10) { this.fast = true; BGM.setFast(true); floatText(W / 2, H * .3, '⚡ Nhanh lên!', '#e53935', .08); }
+    const prog = 1 - this.time / this.DUR;
+    for (let j = 0; j < this.N; j++) this.safe[j] = Math.max(0, this.safe[j] - dt);
+    if (this.mouse) this.updateMouse(dt, prog);
+    else { this.respawnT -= dt; if (this.respawnT <= 0) this.spawnMouse(); }
+    // mèo chạm vào bé làm chuột
+    for (let j = 0; j < this.N; j++) {
+      if (this.role[j] !== 'mouse' || this.safe[j] > 0) continue;
+      const bx = this.body(j); if (!bx) continue;
+      outer: for (let i = 0; i < this.N; i++) {
+        if (this.role[i] !== 'cat') continue;
+        for (const p of this.paws(i)) if (p.hand && p.x > bx.x0 && p.x < bx.x1 && p.y > bx.y0 && p.y < bx.y1) { this.catchKid(i, j); break outer; }
+      }
+    }
+    this.updateCheese(dt);
+  },
+
+  finish() {
+    if (this.N === 1) {
+      const sc = this.score[0], best = store.get('kg_cat_best', 0);
+      if (sc > best) store.set('kg_cat_best', sc);
+      return endGame('🎉 Hết giờ!', [{ i: 0, text: `🐱 Bắt được ${sc} con chuột 🐭` }], sc > best ? '🏆 Kỷ lục mới!' : `Kỷ lục: ${best} con chuột`);
+    }
+    const cats = [...Array(this.N).keys()].filter(i => this.role[i] === 'cat').sort((a, b) => this.score[b] - this.score[a]);
+    const mice = [...Array(this.N).keys()].filter(i => this.role[i] === 'mouse').sort((a, b) => this.cheeseN[b] - this.cheeseN[a]);
+    const rows = [
+      ...cats.map(i => ({ i, text: `🐱 bắt được <b>${this.score[i]}</b> con chuột` })),
+      ...mice.map(i => ({ i, noMedal: true, text: `🐭 lượm ${this.cheeseN[i]} 🧀 · bị bắt ${this.caught[i]} lần` })),
+    ];
+    const total = cats.reduce((s, i) => s + this.score[i], 0);
+    let title;
+    if (cats.length === 1) title = `🐱 Mèo ${PNAME[cats[0]]} bắt được ${total} con chuột!`;
+    else {
+      const mx = this.score[cats[0]], ties = cats.filter(i => this.score[i] === mx).length;
+      title = ties > 1 ? '🤝 Các mèo hòa nhau!' : `🏆 Mèo ${PNAME[cats[0]]} bắt nhiều chuột nhất!`;
+    }
+    endGame(title, rows, `Cả nhà mèo bắt được ${total} con chuột 🐭`);
+  },
+
+  // ---------- vẽ ----------
+  drawRoom() {
+    // nền bếp: tường kem + chân tường + sàn caro
+    const wallH = H * .3;
+    ctx.fillStyle = '#fff3d6'; ctx.fillRect(0, 0, W, wallH);
+    ctx.fillStyle = '#f6e2b3';
+    for (let x = 0; x < W; x += H * .08) ctx.fillRect(x, 0, H * .04, wallH);
+    ctx.fillStyle = '#8d6e63'; ctx.fillRect(0, wallH - H * .02, W, H * .02);
+    const ts = H * .1;
+    for (let y = wallH, r = 0; y < H; y += ts, r++)
+      for (let x = 0, c = 0; x < W; x += ts, c++) { ctx.fillStyle = (r + c) % 2 ? '#e8d1b0' : '#f7ead4'; ctx.fillRect(x, y, ts, ts); }
+    // hang chuột hai bên chân tường
+    ctx.fillStyle = '#3e2723';
+    for (const x of [W * .03, W * .97]) { ctx.beginPath(); ctx.ellipse(x, wallH + H * .02, H * .045, H * .05, 0, Math.PI, 0); ctx.fill(); }
+  },
+  drawMouse(m) {
+    const s = this.mSize(), bob = Math.sin(m.bob * (m.mode === 'flee' ? 30 : 14)) * s * .04;
+    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(m.x, m.y + s * .42, s * .45, s * .1, 0, 0, 7); ctx.fill();
+    ctx.save(); ctx.translate(m.x, m.y + bob); if (m.face > 0) ctx.scale(-1, 1);   // 🐁 quay sang trái
+    if (m.inv > 0 && Math.floor(m.inv * 12) % 2) ctx.globalAlpha = .5;
+    ctx.font = emojiFont(s); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('🐁', 0, 0);
+    ctx.restore();
+    if (m.mode === 'rest') outlined('🧀?', m.x, m.y - s * .75, H * .03, '#795548', '#fff', 'center', 'middle', 800);
+    if (m.mode === 'tired') outlined('😮‍💨', m.x, m.y - s * .75, H * .035, '#000', '#fff');
+  },
+  drawKids() {
+    const cam = useCamBG();
+    for (let i = 0; i < this.N; i++) {
+      const t = TR[i];
+      if (!cam && G.camReady && t.seen && t.lm) drawSkel(t.lm, camToScreen, COLORS[i] + 'aa', H * .012);
+      const h = this.head(i), mouse = this.role[i] === 'mouse';
+      if (h) {
+        const s = clamp(h.sw * 1.5, H * .12, H * .32);
+        if (mouse && this.safe[i] > 0) {     // vừa bị bắt — bong bóng che chắn nhấp nháy
+          ctx.globalAlpha = .35 + .25 * Math.sin(G.t * 18);
+          ctx.fillStyle = '#b3e5fc'; ctx.beginPath(); ctx.arc(h.x, h.y + s * .3, s * 1.1, 0, 7); ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+        ctx.font = emojiFont(s); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(mouse ? '🐭' : '🐱', h.x, h.y);
+        outlined(`${PNAME[i]} ${mouse ? '🐭' : '🐱 ' + this.score[i]}`, h.x, h.y - s * .75, H * .04, COLORS[i], '#fff');
+      }
+      // vuốt mèo / tay chuột
+      for (const p of this.paws(i)) {
+        if (!p.hand && mouse) continue;
+        const r = H * (p.hand ? .035 : .03);
+        ctx.fillStyle = COLORS[i] + '55'; ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.3, 0, 7); ctx.fill();
+        ctx.font = emojiFont(r * 1.6); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(mouse ? '✋' : '🐾', p.x, p.y);
+      }
+    }
+  },
+  draw(dt) {
+    if (useCamBG()) drawCamBG(.06); else this.drawRoom();
+    if (G.state !== 'play') { this.drawKids(); return; }
+    if (this.cheese) {
+      const c = this.cheese, pulse = 1 + Math.sin(G.t * 6) * .08;
+      ctx.globalAlpha = c.life < 1.5 && Math.floor(c.life * 8) % 2 ? .4 : 1;
+      ctx.font = emojiFont(H * .08 * pulse); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🧀', c.x, c.y); ctx.globalAlpha = 1;
+    }
+    if (this.mouse) this.drawMouse(this.mouse);
+    this.drawKids();
+    // thanh trên: thời gian + điểm từng bé
+    outlined(`⏱ ${Math.ceil(this.time)}`, W / 2, H * .055, H * .06, this.time <= 10 ? '#e53935' : '#333', '#fff');
+    for (let i = 0; i < this.N; i++) {
+      const mouse = this.role[i] === 'mouse';
+      const txt = this.N > 1 ? `${PNAME[i]} ${mouse ? '🐭 🧀' + this.cheeseN[i] : '🐱 ' + this.score[i]}` : `🐱 Bắt được: ${this.score[0]}`;
+      outlined(txt, H * .03, H * .05 + i * H * .06, H * .045, COLORS[i], '#fff', 'left');
+    }
+  },
+};
+boot(GAME);
+</script>
+</body>
+</html>
