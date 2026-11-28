@@ -221,18 +221,20 @@ class Tracker {
     this.baseline = null; this.rise = 0; this.torso = .25; this.armed = true;
     this.bArmed = true; this.prev = null; this.motion = 0;
     this.kneeUp = [false, false]; this.thigh = [null, null]; this.kneesVisible = false;
-    this.lastY = null; this.lastT = 0; this.vy = 0; this.offT = 0; this.trunkOff = null;
+    this.lastY = null; this.lastT = 0; this.vy = 0; this.offT = 0; this.trunkOff = null; this.lastSeen = -9; this.okSince = null;
   }
   miss() { this.seen = false; this.ok = false; this.prev = null; this.motion *= .5; this.lastY = null; this.vy = 0; }
   update(lm) {
     const ev = { jump: false, steps: 0, bounce: false };
     const now = performance.now() / 1000;
-    if (!this.seen) this.seenSince = now;
-    this.lm = lm; this.seen = true;
+    // mất dấu chốc lát (camera chập chờn) thì không tính lại từ đầu
+    if (!this.seen && now - this.lastSeen > .4) this.seenSince = now;
+    this.lm = lm; this.seen = true; this.lastSeen = now;
     this.cx = centerX(lm);
     const vis = i => (lm[i].visibility ?? 1) > .5;
     const hipsOk = vis(23) && vis(24), shOk = vis(11) && vis(12);
     this.ok = shOk && hipsOk;
+    this.okSince = this.ok ? (this.okSince ?? now) : null;
     if (this.prev) {
       let s = 0, n = 0;
       for (const i of [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26]) {
@@ -293,7 +295,12 @@ class Tracker {
     });
     return ev;
   }
-  seenFor() { return this.seen && this.ok ? performance.now() / 1000 - this.seenSince : 0; }
+  seenFor() {
+    const now = performance.now() / 1000;
+    // vẫn tính là "đang thấy" nếu vừa mất dấu chưa tới 0,4 giây (camera chập chờn)
+    const recent = (this.seen && this.ok) || (now - this.lastSeen < .4 && this.okSince !== null);
+    return recent ? now - this.seenSince : 0;
+  }
 }
 const TR = [new Tracker(), new Tracker(), new Tracker()];
 // tâm thân người theo trục ngang, đã lật gương (0 = mép trái màn hình)
