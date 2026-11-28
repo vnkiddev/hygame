@@ -10,6 +10,8 @@
 //  Lõi lo: camera + MediaPipe (dáng người + cử chỉ tay), chọn 1–2 người,
 //  nhạc nền nhẹ, màn chờ / đếm ngược / kết thúc, và điều khiển menu bằng
 //  tay (đưa tay tới nút, nắm tay ✊ để bấm — không nắm được thì giữ yên).
+//  Trò đặt useMotion: true thì có thêm lớp Motion (so khung hình, không cần
+//  mô hình): Motion.at(x,y) / Motion.inCircle(x,y,r) / Motion.energy[].
 //
 //  Luật chung: chơi 1 hoặc 2 người, có nhạc khi chơi, KHÔNG dùng giọng đọc.
 // =====================================================================
@@ -146,6 +148,10 @@ const TUNES = {
   cat: { bpm: 120, fast: 144, beat: 'pop', bass: ['D3', 'Bb2', 'C3', 'A2'],
     notes: 'D5:.5 R:.5 F5:.5 R:.5 A5:.5 G5:.5 F5 | Bb4:.5 R:.5 D5:.5 R:.5 F5:.5 E5:.5 D5 | C5:.5 E5:.5 G5:.5 C6:.5 Bb5:.5 A5:.5 G5 | A4:.5 C#5:.5 E5:.5 A5:.5 G5 R | ' +
            'F5:.5 E5:.5 D5:.5 F5:.5 A5 D6 | D5:.5 F5:.5 Bb5:.5 A5:.5 G5 F5 | E5:.5 G5:.5 C6:.5 G5:.5 E5 C5 | C#5:.5 E5:.5 G5:.5 E5:.5 D5 R' },
+  // Lau kính: êm, lấp lánh như hộp nhạc, hơi nhanh khi gần hết giờ
+  wipe: { bpm: 100, fast: 124, beat: 'soft', bass: ['F2', 'C3', 'D3', 'Bb2'],
+    notes: 'A5:.5 C6:.5 A5:.5 F5:.5 C5 F5 | G5:.5 E5:.5 C5:.5 E5:.5 G5 C6 | F5:.5 A5:.5 D6:.5 A5:.5 F5 D5 | Bb4:.5 D5:.5 F5:.5 Bb5:.5 A5 G5 | ' +
+           'F5:.5 G5:.5 A5:.5 C6:.5 A5 F5 | E5:.5 G5:.5 C6:.5 G5:.5 E5 C5 | D5:.5 F5:.5 A5:.5 F5:.5 D6 A5 | G5:.5 F5:.5 E5:.5 G5:.5 F5 R' },
 };
 for (const k in TUNES) { TUNES[k].seq = parseTune(TUNES[k].notes); TUNES[k].bassF = TUNES[k].bass.map(nf); }
 
@@ -368,6 +374,96 @@ function detect() {
   } else if (!HandNav.active()) handsSeen = [];
   if (CUR) assignPlayers();
 }
+
+// ---------- Lớp chuyển động: so sánh 2 khung hình liên tiếp ----------
+// Không cần mô hình: chỉ hỏi "chỗ nào trên hình vừa thay đổi". Nhanh, không
+// trễ, quơ tay / đầu / chân / vạt áo đều tính — bù cho lúc bộ xương mất dấu
+// (bé nhỏ quơ nhanh, hình nhoè). Trò bật bằng useMotion: true.
+// Ngưỡng tự chỉnh theo độ nhiễu của camera (phòng tối, camera rẻ thì tự nâng),
+// và trừ đi phần sáng/tối chung cả khung (camera tự chỉnh phơi sáng).
+// Lưới đã lật gương, trải trọn màn hình như hình camera (khớp camToScreen).
+const Motion = {
+  W: 160, H: 90, FPS: 20,
+  cv: null, cx: null, gray: null, prev: null, mask: null, energy: null, raw: null, hist: null,
+  thr: 18, level: 0, ready: false, lastT: 0, frames: 0,
+  init() {
+    this.cv = document.createElement('canvas'); this.cv.width = this.W; this.cv.height = this.H;
+    this.cx = this.cv.getContext('2d', { willReadFrequently: true });
+    const n = this.W * this.H;
+    this.gray = new Float32Array(n); this.prev = new Float32Array(n); this.raw = new Float32Array(n);
+    this.mask = new Uint8Array(n); this.energy = new Float32Array(n); this.hist = new Uint32Array(64);
+  },
+  reset() { if (this.energy) { this.energy.fill(0); this.mask.fill(0); } this.ready = false; this.frames = 0; this.level = 0; },
+  update(now) {
+    if (!G.camReady || video.readyState < 2 || now - this.lastT < 1000 / this.FPS) return;
+    const dt = this.lastT ? Math.min(.2, (now - this.lastT) / 1000) : .05; this.lastT = now;
+    if (!this.cv) this.init();
+    const w = this.W, h = this.H, n = w * h, cx = this.cx;
+    cx.save(); cx.translate(w, 0); cx.scale(-1, 1); cx.drawImage(video, 0, 0, w, h); cx.restore();
+    const d = cx.getImageData(0, 0, w, h).data, g = this.gray, p = this.prev, raw = this.raw;
+    for (let i = 0, j = 0; i < n; i++, j += 4) g[i] = d[j] * .3 + d[j + 1] * .59 + d[j + 2] * .11;
+    if (this.frames++ === 0) { p.set(g); return; }
+    let shift = 0;
+    for (let i = 0; i < n; i++) shift += g[i] - p[i];
+    shift /= n;
+    const hist = this.hist; hist.fill(0);
+    for (let i = 0; i < n; i++) { const v = Math.abs(g[i] - p[i] - shift); raw[i] = v; hist[Math.min(63, v >> 1)]++; }
+    // độ nhiễu = trung vị độ lệch (đa số điểm ảnh đứng yên) -> ngưỡng
+    let acc = 0, med = 0;
+    for (let b = 0; b < 64; b++) { acc += hist[b]; if (acc >= n / 2) { med = b * 2 + 1; break; } }
+    this.thr += (clamp(med * 3.5 + 10, 14, 50) - this.thr) * .05;
+    const thr = this.thr * clamp(G.sens / .20, .5, 1.8), m = this.mask, e = this.energy;
+    // điểm lẻ loi (nhiễu) bỏ đi: phải có ít nhất 1 điểm kề cũng động
+    let on = 0;
+    const decay = Math.pow(.02, dt);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      let v = 0;
+      if (raw[i] > thr) {
+        const nb = (x > 0 && raw[i - 1] > thr) + (x < w - 1 && raw[i + 1] > thr) + (y > 0 && raw[i - w] > thr) + (y < h - 1 && raw[i + w] > thr);
+        v = nb >= 1 ? 1 : 0;
+      }
+      m[i] = v; on += v;
+      e[i] = v ? 1 : e[i] * decay;
+    }
+    this.level = this.level * .7 + (on / n) * .3;
+    this.prev = g; this.gray = p;               // đổi vai 2 bộ đệm
+    this.ready = true;
+  },
+  // toạ độ màn hình -> độ động (0..1, mờ dần trong ~¼ giây)
+  at(x, y) {
+    if (!this.ready) return 0;
+    const mx = clamp(Math.floor(x / W * this.W), 0, this.W - 1), my = clamp(Math.floor(y / H * this.H), 0, this.H - 1);
+    return this.energy[my * this.W + mx];
+  },
+  // trung bình độ động trong hình tròn (toạ độ màn hình)
+  inCircle(x, y, r) {
+    if (!this.ready) return 0;
+    const sx = this.W / W, sy = this.H / H, cx0 = x * sx, cy0 = y * sy, rx = Math.max(1, r * sx), ry = Math.max(1, r * sy);
+    let s = 0, c = 0;
+    for (let my = Math.max(0, Math.floor(cy0 - ry)); my <= Math.min(this.H - 1, Math.ceil(cy0 + ry)); my++)
+      for (let mx = Math.max(0, Math.floor(cx0 - rx)); mx <= Math.min(this.W - 1, Math.ceil(cx0 + rx)); mx++) {
+        const dx = (mx + .5 - cx0) / rx, dy = (my + .5 - cy0) / ry;
+        if (dx * dx + dy * dy > 1) continue;
+        s += this.energy[my * this.W + mx]; c++;
+      }
+    return c ? s / c : 0;
+  },
+  // chấm sáng ở chỗ đang động — cho bé thấy ngay "camera thấy con"
+  drawDots(x, y, w, h, c = ctx) {
+    if (!this.ready) return;
+    const st = 4, r = w / this.W * st * .4;
+    c.save();
+    for (let my = st / 2; my < this.H; my += st) for (let mx = st / 2; mx < this.W; mx += st) {
+      const v = this.energy[my * this.W + mx];
+      if (v < .25) continue;
+      c.globalAlpha = v * .85;
+      c.fillStyle = `hsl(${(mx * 3 + my * 2 + G.t * 90) % 360},90%,60%)`;
+      c.beginPath(); c.arc(x + (mx + .5) / this.W * w, y + (my + .5) / this.H * h, r * (.6 + v * .6), 0, 7); c.fill();
+    }
+    c.restore();
+  }
+};
 
 function assignPlayers() {
   const N = G.N, best = new Array(N).fill(null);
@@ -673,6 +769,7 @@ function drawReady() {
   const msg = CUR.readyMsg ? CUR.readyMsg() : G.N === 1 ? 'Đứng vào giữa khung hình nhé!' : CUR.freeRoam ? (G.N === 3 ? 'Ba' : 'Hai') + ' bé cùng đứng vào khung hình nhé!' : 'Mỗi bé đứng vào 1 ô màu của mình!';
   outlined(msg, W / 2, H * .07, H * .055, '#ffeb3b', '#000');
   drawCam(x, y, w, true, !CUR.freeRoam);
+  if (CUR.useMotion) Motion.drawDots(x, y, w, h);
   if (CUR.freeRoam) {
     // chơi chung một khung (không chia ô): chỉ báo đã thấy mấy bé
     const n = TR.slice(0, G.N).filter(t => t.seenFor() > .5).length;
@@ -761,7 +858,7 @@ async function startGame() {
   $('go').disabled = false;
   $('menu').classList.add('hidden');
   TR.forEach(t => t.reset());
-  PARTS = []; TEXTS = []; G.readyHold = 0; G.lastCount = null;
+  PARTS = []; TEXTS = []; G.readyHold = 0; G.lastCount = null; Motion.reset();
   CUR.reset(G.N);
   BGM.stop();
   setState(G.camReady ? 'ready' : 'countdown');
@@ -803,6 +900,7 @@ function loop(now) {
   const dt = Math.min(.05, (now - tPrev) / 1000); tPrev = now;
   G.t += dt; G.stateT += dt;
   detect();
+  if (CUR && CUR.useMotion) Motion.update(now);
   HandNav.update(dt);
   if (CUR) {
     if (CUR.preUpdate) CUR.preUpdate(dt);       // chạy mọi trạng thái (vd: chọn vai ở màn chờ)

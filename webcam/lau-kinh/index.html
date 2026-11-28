@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lau Kính</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🪟</text></svg>">
+<link rel="stylesheet" href="../lib/core.css">
+</head>
+<body>
+<script src="../lib/core.js"></script>
+<script>
+// ================= LAU KÍNH =================
+// Tấm kính phủ sương che một bức tranh. Bé quơ tay, quơ người (chỗ nào trên
+// hình camera có chuyển động là sương ở đó tan) để lau, lộ ra con vật.
+// Dùng lớp Motion của lõi (so khung hình), cổ tay của bộ xương lau thêm cho chắc.
+const PICS = [
+  { em: '🐱', name: 'CON MÈO',       c: ['#ffd6a5', '#ffadad'], deco: ['🐟', '🧶', '🐾'] },
+  { em: '🐶', name: 'CON CHÓ',       c: ['#caffbf', '#9bf6ff'], deco: ['🦴', '🎾', '🐾'] },
+  { em: '🐘', name: 'CON VOI',       c: ['#bde0fe', '#a2d2ff'], deco: ['🌴', '💧', '🌿'] },
+  { em: '🐠', name: 'CON CÁ',        c: ['#90e0ef', '#0096c7'], deco: ['🐚', '🌊', '⭐'] },
+  { em: '🦋', name: 'CON BƯỚM',      c: ['#fdffb6', '#ffc6ff'], deco: ['🌸', '🌼', '🌷'] },
+  { em: '🐰', name: 'CON THỎ',       c: ['#e9f5db', '#b5e48c'], deco: ['🥕', '🌼', '🍀'] },
+  { em: '🦁', name: 'SƯ TỬ',         c: ['#ffe5b4', '#f4a261'], deco: ['🌾', '☀️', '🌿'] },
+  { em: '🐧', name: 'CHIM CÁNH CỤT', c: ['#e0fbfc', '#98c1d9'], deco: ['❄️', '🐟', '⛄'] },
+  { em: '🐢', name: 'CON RÙA',       c: ['#d8f3dc', '#74c69d'], deco: ['🌊', '🐚', '🌿'] },
+  { em: '🦒', name: 'HƯƠU CAO CỔ',   c: ['#fff3b0', '#e09f3e'], deco: ['🌳', '☀️', '🍃'] },
+  { em: '🐸', name: 'CON ẾCH',       c: ['#d9ed92', '#52b69a'], deco: ['🍃', '💧', '🐞'] },
+  { em: '🚀', name: 'TÊN LỬA',       c: ['#3a0ca3', '#7209b7'], deco: ['⭐', '🌙', '🪐'] },
+  { em: '🐬', name: 'CÁ HEO',        c: ['#caf0f8', '#48cae4'], deco: ['🌊', '☀️', '🐚'] },
+  { em: '🦄', name: 'KỲ LÂN',        c: ['#ffc8dd', '#cdb4db'], deco: ['🌈', '⭐', '☁️'] },
+];
+const FW = 160, FH = 90, FN = FW * FH;        // lưới sương = lưới Motion của lõi
+const CLEAN_AT = .82;                          // sạch 82% là xong một tấm
+
+function squeak() { tone(rand(1700, 2500), .07, 'sine', .035, rand(1400, 2800)); }
+
+const GAME = {
+  title: 'Lau Kính',
+  desc: 'Tấm kính bị <b>phủ sương</b> 🌫️ — có con vật trốn phía sau!<br><b>Quơ tay, quơ người</b> để lau sạch kính. Lau được càng nhiều tấm trong 90 giây càng giỏi!',
+  keys: 'Kéo chuột = lau thử',
+  tune: 'wipe',
+  useMotion: true, freeRoam: true, teamPlay: true, maxP: 3, usesSens: true,
+  camOff: true,
+  DUR: 90,
+  reset(N) {
+    this.N = N; this.time = this.DUR; this.count = 0; this.fast = false; BGM.setFast(false);
+    this.frost = new Float32Array(FN); this.lastW = []; this.order = [];
+    if (!this.fimg) {
+      this.fcv = document.createElement('canvas'); this.fcv.width = FW; this.fcv.height = FH;
+      this.fcx = this.fcv.getContext('2d'); this.fimg = this.fcx.createImageData(FW, FH);
+      this.noise = new Float32Array(FN);
+      // vân sương: nhiễu mịn + vệt chéo cho giống kính mờ
+      for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++)
+        this.noise[y * FW + x] = .5 + .25 * Math.sin(x * .9 + y * .35) * Math.sin(y * .7 - x * .2) + .25 * Math.random();
+    }
+    this.newPic();
+  },
+  newPic() {
+    if (!this.order.length) this.order = PICS.map((_, i) => i).sort(() => Math.random() - .5);
+    this.pic = PICS[this.order.pop()];
+    this.frost.fill(1); this.phase = 'wipe'; this.picT = 0; this.revealT = 0; this.clean = 0;
+    this.decoPos = this.pic.deco.flatMap((em, k) => [0, 1].map(j => ({ em, x: rand(.08, .92), y: rand(.1, .9), s: rand(.07, .11), k: k * 2 + j })))
+      .filter(d => Math.hypot((d.x - .5) * 1.6, d.y - .45) > .32);
+    this.pcv = null;
+  },
+  // bức tranh vẽ sẵn ra canvas riêng (đổi cỡ màn hình thì vẽ lại)
+  picCanvas() {
+    if (this.pcv && this.pcv.width === W && this.pcv.height === H) return this.pcv;
+    const c = this.pcv = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'), p = this.pic;
+    const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, p.c[0]); g.addColorStop(1, p.c[1]);
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.fillStyle = 'rgba(255,255,255,.25)';
+    for (let k = 0; k < 6; k++) { x.beginPath(); x.arc(W * ((k * .37) % 1), H * ((k * .61) % 1), H * (.12 + k % 3 * .05), 0, 7); x.fill(); }
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    for (const d of this.decoPos) { x.font = emojiFont(H * d.s); x.fillText(d.em, W * d.x, H * d.y); }
+    x.font = emojiFont(H * .42); x.fillText(p.em, W / 2, H * .45);
+    return c;
+  },
+  wipeCircle(sx, sy, r, amt) {
+    const cx = sx / W * FW, cy = sy / H * FH, rx = r / W * FW, ry = r / H * FH, f = this.frost;
+    for (let y = Math.max(0, Math.floor(cy - ry)); y <= Math.min(FH - 1, Math.ceil(cy + ry)); y++)
+      for (let x = Math.max(0, Math.floor(cx - rx)); x <= Math.min(FW - 1, Math.ceil(cx + rx)); x++) {
+        const dx = (x + .5 - cx) / rx, dy = (y + .5 - cy) / ry, q = dx * dx + dy * dy;
+        if (q > 1) continue;
+        const i = y * FW + x; f[i] = Math.max(0, f[i] - amt * (1 - q * .6));
+      }
+  },
+  update(dt) {
+    this.time -= dt;
+    if (this.time <= 0) { this.time = 0; return this.finish(); }
+    if (!this.fast && this.time <= 10) { this.fast = true; BGM.setFast(true); floatText(W / 2, H * .3, '⚡ Nhanh lên!', '#e53935', .08); }
+    const f = this.frost;
+    if (this.phase === 'reveal') {
+      this.revealT += dt;
+      for (let i = 0; i < FN; i++) f[i] = Math.max(0, f[i] - dt * 2.5);
+      if (this.revealT > 2.6) this.newPic();
+      return;
+    }
+    this.picT += dt;
+    let before = 0; for (let i = 0; i < FN; i++) before += f[i];
+    // 1) chuyển động trên hình camera: chỗ nào động thì sương tan
+    if (Motion.ready) {
+      const e = Motion.energy, k = 3.2 * dt;
+      for (let i = 0; i < FN; i++) if (e[i] > .05 && f[i] > 0) f[i] = Math.max(0, f[i] - e[i] * k);
+    }
+    // 2) cổ tay đang di chuyển lau thêm một vòng tròn (chắc tay hơn khi hình nhoè)
+    const ws = [];
+    for (let i = 0; i < this.N; i++) {
+      const t = TR[i]; if (!t.seen || !t.lm) continue;
+      for (const [w, ix] of [[15, 19], [16, 20]]) {
+        const a = t.lm[w], b = t.lm[ix];
+        if ((a.visibility ?? 1) < .3) continue;
+        const [x, y] = camToScreen({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+        ws.push({ x, y });
+      }
+    }
+    for (const w of ws) {
+      const last = this.lastW.find(l => Math.hypot(l.x - w.x, l.y - w.y) < H * .2);
+      const sp = last ? Math.hypot(last.x - w.x, last.y - w.y) / Math.max(dt, .016) : 0;
+      if (sp > H * .25) this.wipeCircle(w.x, w.y, H * .09, Math.min(1, sp / (H * 3)) * 4 * dt + .04);
+    }
+    this.lastW = ws; this.hands = ws;
+    // 3) giúp sức: tấm kính lâu quá chưa xong thì sương tự mỏng dần, bé không bị kẹt
+    if (this.picT > 25) for (let i = 0; i < FN; i++) f[i] = Math.max(0, f[i] - .035 * dt);
+    // 4) từ tấm thứ 4: sương đọng lại rất chậm cho có chút thử thách
+    if (this.count >= 3) { const rg = Math.min(.03, .008 * (this.count - 2)) * dt; for (let i = 0; i < FN; i++) if (f[i] < 1) f[i] = Math.min(1, f[i] + rg); }
+    let after = 0, clean = 0;
+    for (let i = 0; i < FN; i++) { after += f[i]; if (f[i] < .3) clean++; }
+    this.clean = clean / FN;
+    this.squeakT = (this.squeakT || 0) - dt;
+    if (before - after > FN * .004 && this.squeakT <= 0) { squeak(); this.squeakT = .14; }
+    if (this.clean >= CLEAN_AT) {
+      this.phase = 'reveal'; this.revealT = 0; this.count++;
+      SFX.bonus();
+      for (let k = 0; k < 4; k++) burst(W * rand(.25, .75), H * rand(.25, .6), 22, undefined, 1.2);
+      floatText(W / 2, H * .2, '✨ Sạch bong! ✨', '#e65100', .07);
+    }
+  },
+  pointer(e) {
+    if (G.state !== 'play' || this.phase !== 'wipe' || !(e.buttons & 1)) return;
+    this.wipeCircle(e.clientX, e.clientY, H * .08, .5);
+  },
+  finish() {
+    const n = this.count;
+    if (this.N === 1) {
+      const best = store.get('kg_wipe_best', 0);
+      if (n > best) store.set('kg_wipe_best', n);
+      return endGame('🎉 Hết giờ!', [{ team: true, text: `Lau sạch ${n} tấm kính 🪟` }], n > best ? '🏆 Kỷ lục mới!' : `Kỷ lục: ${best} tấm`);
+    }
+    endGame('🎉 Cả đội giỏi quá!', [{ team: true, text: `Cùng nhau lau sạch ${n} tấm kính 🪟` }]);
+  },
+  drawFrost() {
+    const f = this.frost, d = this.fimg.data, nz = this.noise;
+    for (let i = 0, j = 0; i < FN; i++, j += 4) {
+      const a = f[i]; if (a <= .01) { d[j + 3] = 0; continue; }
+      const v = nz[i];
+      d[j] = 205 + v * 40; d[j + 1] = 222 + v * 28; d[j + 2] = 238 + v * 15;
+      d[j + 3] = Math.min(1, a * 1.15) * 238;
+    }
+    this.fcx.putImageData(this.fimg, 0, 0);
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(this.fcv, 0, 0, W, H); ctx.restore();
+    // vài bông tuyết đọng trên kính, mờ theo lớp sương ở chỗ đó
+    ctx.font = emojiFont(H * .035); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let k = 0; k < 28; k++) {
+      const x = ((k * 0.377 + .05) % 1), y = ((k * 0.613 + .07) % 1);
+      const a = f[Math.floor(y * FH) * FW + Math.floor(x * FW)];
+      if (a < .3) continue;
+      ctx.globalAlpha = a * .55; ctx.fillText('❄️', x * W, y * H);
+    }
+    ctx.globalAlpha = 1;
+  },
+  draw() {
+    if (W < 2 || H < 2) return;
+    ctx.drawImage(this.picCanvas(), 0, 0, W, H);
+    if (this.phase === 'reveal') {
+      const t = this.revealT, s = 1 + Math.sin(Math.min(1, t * 1.5) * Math.PI) * .25 + Math.sin(t * 6) * .03;
+      ctx.font = emojiFont(H * .42 * s); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(this.pic.em, W / 2, H * .45 - Math.abs(Math.sin(t * 5)) * H * .03);
+      const ns = H * .1 * Math.min(1, t * 3);
+      if (ns > 1) outlined(this.pic.name, W / 2, H * .82, ns, '#ff6f00', '#fff');
+    }
+    this.drawFrost();
+    // hình camera mờ như bóng phản chiếu trên kính — bé thấy mình đang đứng đâu
+    if (useCamBG()) { ctx.save(); ctx.globalAlpha = .22; drawCamBG(0); ctx.restore(); }
+    else for (let i = 0; i < this.N; i++) if (TR[i].seen && TR[i].lm) drawSkel(TR[i].lm, camToScreen, 'rgba(60,90,130,.35)', H * .012);
+    if (G.state === 'play' && this.hands) for (const h of this.hands) {
+      ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.strokeStyle = 'rgba(61,139,255,.8)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(h.x, h.y, H * .04, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.font = emojiFont(H * .04); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🧽', h.x, h.y);
+    }
+    // khung cửa sổ gỗ
+    const b = H * .022;
+    ctx.strokeStyle = '#8d5a3b'; ctx.lineWidth = b * 2; ctx.strokeRect(0, 0, W, H);
+    ctx.strokeStyle = '#b07a52'; ctx.lineWidth = b * .5; ctx.strokeRect(b * 1.2, b * 1.2, W - b * 2.4, H - b * 2.4);
+    // điểm, giờ, độ sạch
+    outlined(`⏱ ${Math.ceil(this.time)}`, W / 2, H * .065, H * .06, this.time <= 10 ? '#e53935' : '#1e3a5f');
+    outlined(`🪟 ${this.count}`, H * .05, H * .065, H * .065, '#e65100', '#fff', 'left');
+    const bw = W * .3, bh = H * .028, bx = (W - bw) / 2, by = H * .93, pct = clamp(this.clean / CLEAN_AT, 0, 1);
+    roundRect(bx, by, bw, bh, bh / 2); ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fill();
+    roundRect(bx, by, bw * pct, bh, bh / 2); ctx.fillStyle = pct >= 1 ? '#2fb36b' : '#3d8bff'; ctx.fill();
+    outlined(`Sạch ${Math.round(pct * 100)}%`, W / 2, by - H * .025, H * .028, '#1e3a5f', '#fff', 'center', 'middle', 800);
+    if (G.state === 'play' && this.phase === 'wipe' && this.picT < 4)
+      outlined('Quơ tay thật nhiều để lau kính nào! 👋', W / 2, H * .16, H * .045, '#fff', '#1e3a5f');
+  }
+};
+cv.addEventListener('pointerdown', e => GAME.pointer(e));
+cv.addEventListener('pointermove', e => GAME.pointer(e));
+
+boot(GAME);
+</script>
+</body>
+</html>
