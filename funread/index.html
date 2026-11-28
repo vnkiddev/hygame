@@ -1,0 +1,865 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bé Đọc Vui</title>
+<style>
+@font-face{font-family:'Baloo 2';font-weight:400 800;font-display:swap;
+  src:url(fonts/baloo2-vietnamese.woff2) format('woff2');
+  unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:'Baloo 2';font-weight:400 800;font-display:swap;
+  src:url(fonts/baloo2-latin-ext.woff2) format('woff2');
+  unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF}
+@font-face{font-family:'Baloo 2';font-weight:400 800;font-display:swap;
+  src:url(fonts/baloo2-latin.woff2) format('woff2');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F}
+:root{
+  --ink:#2B2A28; --paper:#FFF8E8; --yellow:#F5B21E; --yellow-dk:#C6890C;
+  --green:#4CB050; --green-dk:#2E7D32; --blue:#3B82C4; --pink:#F06292;
+  --font:'Baloo 2',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font-family:var(--font);color:var(--ink);background:#9BDCE8;overflow:hidden;
+  user-select:none;-webkit-user-select:none}
+button{font-family:inherit;cursor:pointer}
+.hidden{display:none!important}
+
+/* ---------- trang chủ ---------- */
+#home{position:fixed;inset:0;overflow:auto;padding:24px 16px 40px;
+  background:linear-gradient(180deg,#9BDCE8,#EAF8FB 70%,#C7DFA4 70%,#B3D38A)}
+#home h1{margin:0;text-align:center;font-size:clamp(40px,8vw,84px);line-height:1;color:#fff;
+  text-shadow:0 4px 0 var(--yellow-dk),0 8px 18px rgba(0,0,0,.18);letter-spacing:.5px}
+#home h1 span{color:var(--yellow)}
+#home p.sub{text-align:center;margin:6px 0 22px;font-size:clamp(18px,2.6vw,26px);color:#2b5560}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px;max-width:1100px;margin:0 auto}
+.lv{position:relative;border:0;border-radius:26px;background:var(--paper);padding:10px 10px 12px;
+  box-shadow:0 6px 0 #E2D3B0,0 10px 20px rgba(0,0,0,.12);transition:transform .15s}
+.lv:hover{transform:translateY(-4px) rotate(-1deg)}
+.lv:active{transform:translateY(2px)}
+.lv svg{width:100%;height:150px;display:block}
+.lv b{display:block;font-size:22px;line-height:1.15;margin-top:4px}
+.lv .star{position:absolute;top:8px;right:12px;font-size:30px;filter:drop-shadow(0 2px 0 rgba(0,0,0,.15))}
+.note{max-width:720px;margin:26px auto 0;text-align:center;font-size:17px;color:#2b5560;opacity:.85}
+
+/* ---------- màn chơi ---------- */
+#play{position:fixed;inset:0;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:10px;padding:10px 14px 0}
+.iconbtn{flex:none;width:56px;height:56px;border:0;border-radius:18px;background:#fff;font-size:28px;
+  box-shadow:0 4px 0 rgba(0,0,0,.12)}
+#sentence{flex:1;text-align:center;font-size:clamp(26px,4.6vw,54px);font-weight:700;line-height:1.1;
+  background:rgba(255,255,255,.85);border-radius:22px;padding:8px 18px;box-shadow:0 4px 0 rgba(0,0,0,.08)}
+#sentence span{transition:color .2s}
+#sentence span.done{color:var(--green-dk)}
+#mic{flex:none;min-width:56px;height:56px;border-radius:18px;background:#fff;display:flex;align-items:center;
+  justify-content:center;font-size:28px;box-shadow:0 4px 0 rgba(0,0,0,.12);border:0}
+#mic.on{background:#FFE7EC;animation:pulse 1.2s ease-in-out infinite}
+#mic.off{opacity:.5}
+@keyframes pulse{50%{box-shadow:0 4px 0 rgba(0,0,0,.12),0 0 0 10px rgba(240,98,146,.25)}}
+
+#words{display:flex;justify-content:center;flex-wrap:wrap;gap:clamp(8px,1.6vw,20px);padding:14px 12px 4px}
+.w{border:0;min-width:clamp(64px,10vw,160px);padding:.05em .35em .12em;border-radius:clamp(16px,2vw,28px);
+  font-size:clamp(40px,min(7.4vw,11vh),112px);font-weight:800;line-height:1.1;color:var(--ink);background:var(--paper);
+  box-shadow:0 .08em 0 #E2D3B0,0 .14em .3em rgba(0,0,0,.14);transition:background .25s,color .25s}
+.w.cur{background:#fff;outline:6px solid var(--yellow);animation:bob 1.4s ease-in-out infinite}
+.w.done{background:var(--green);color:#fff;box-shadow:0 .08em 0 var(--green-dk),0 .14em .3em rgba(0,0,0,.14);animation:pop .4s}
+@keyframes bob{50%{transform:translateY(-6px)}}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.25) rotate(-4deg)}100%{transform:scale(1)}}
+
+#stageWrap{position:relative;flex:1;min-height:0}
+#stage{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(255,255,255,.88);
+  border-radius:16px;padding:4px 14px;font-size:clamp(15px,2vw,20px);white-space:nowrap;max-width:calc(100% - 32px);
+  overflow:hidden;text-overflow:ellipsis}
+#heard{position:absolute;left:16px;top:8px;font-size:18px;color:#2b5560;opacity:.75;max-width:60%;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+#win{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;
+  background:rgba(255,255,255,.95);border-radius:26px;padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.18);
+  animation:rise .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes rise{from{transform:translate(-50%,140%)}}
+#win .msg{font-size:clamp(24px,3.6vw,38px);font-weight:800;color:var(--green-dk);padding:0 6px;white-space:nowrap}
+.big{white-space:nowrap;border:0;border-radius:20px;padding:6px 18px;font-size:clamp(20px,2.8vw,30px);font-weight:800;color:#fff;
+  background:var(--blue);box-shadow:0 5px 0 #285E91}
+.big.go{background:var(--green);box-shadow:0 5px 0 var(--green-dk)}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 #285E91}
+
+.confetti{position:fixed;top:-20px;width:12px;height:18px;border-radius:3px;pointer-events:none;z-index:9}
+
+@media (max-width:640px){
+  .top{padding:8px 10px 0}
+  .iconbtn,#mic{width:46px;min-width:46px;height:46px;font-size:22px;border-radius:14px}
+  #win{flex-wrap:wrap;justify-content:center;width:calc(100% - 32px)}
+  #win .msg{width:100%;text-align:center}
+}
+</style>
+</head>
+<body>
+
+<section id="home">
+  <h1>Bé <span>Đọc</span> Vui</h1>
+  <p class="sub">Đọc to cả câu — nhân vật sẽ làm trò cười cho bé xem!</p>
+  <div class="grid" id="grid"></div>
+  <p class="note" id="note"></p>
+</section>
+
+<section id="play" class="hidden">
+  <div class="top">
+    <button class="iconbtn" id="homeBtn" aria-label="Về trang chủ">🏠</button>
+    <div id="sentence"></div>
+    <button id="mic" aria-label="Micro">🎤</button>
+  </div>
+  <div id="words"></div>
+  <div id="stageWrap">
+    <svg id="stage" viewBox="0 0 800 420" preserveAspectRatio="xMidYMax meet"></svg>
+    <div id="heard"></div>
+    <div id="hint">Đọc to từng chữ nhé! (bấm vào chữ nếu micro không nghe)</div>
+    <div id="win" class="hidden">
+      <span class="msg">⭐ Giỏi quá!</span>
+      <button class="big" id="againBtn">🔁 Xem lại</button>
+      <button class="big go" id="nextBtn">Màn tiếp ➜</button>
+    </div>
+  </div>
+</section>
+
+<script>
+'use strict';
+/* =====================================================================
+   Âm thanh tự tổng hợp (không dùng file, không có giọng đọc)
+   ===================================================================== */
+let AC = null;
+function ac(){ if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+  if(AC && AC.state==='suspended') AC.resume(); return AC; }
+function tone(f1,f2,dur,type='sine',vol=.25,delay=0){
+  const c=ac(); if(!c) return; const t=c.currentTime+delay;
+  const o=c.createOscillator(), g=c.createGain(); o.type=type;
+  o.frequency.setValueAtTime(f1,t); o.frequency.exponentialRampToValueAtTime(Math.max(f2,20),t+dur);
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t+dur+.05);
+}
+function noise(dur,vol=.3,freq=1000,delay=0,q=1){
+  const c=ac(); if(!c) return; const t=c.currentTime+delay;
+  const n=Math.floor(c.sampleRate*dur), b=c.createBuffer(1,n,c.sampleRate), d=b.getChannelData(0);
+  for(let i=0;i<n;i++) d[i]=Math.random()*2-1;
+  const s=c.createBufferSource(); s.buffer=b;
+  const f=c.createBiquadFilter(); f.type='bandpass'; f.frequency.value=freq; f.Q.value=q;
+  const g=c.createGain(); g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  s.connect(f).connect(g).connect(c.destination); s.start(t);
+}
+const SFX = {
+  pop:   ()=>{ tone(520,1040,.14,'sine',.3); },
+  ding:  ()=>{ [523,659,784,1046].forEach((f,i)=>tone(f,f*1.01,.3,'triangle',.22,i*.11)); },
+  tada:  ()=>{ [392,523,659,784,1046,1318].forEach((f,i)=>tone(f,f,.35,'triangle',.18,i*.08)); },
+  whistle:()=>{ tone(2200,350,.9,'sine',.12); },
+  thud:  ()=>{ tone(160,40,.35,'sine',.6); noise(.18,.35,300); },
+  bonk:  ()=>{ tone(700,180,.18,'square',.12); tone(350,90,.25,'sine',.4); },
+  boing: ()=>{ tone(180,700,.4,'triangle',.25); tone(700,300,.3,'triangle',.15,.25); },
+  splash:()=>{ noise(.7,.4,1600,0,.6); noise(.4,.3,600,.05); },
+  glug:  ()=>{ tone(320,140,.12,'sine',.35); },
+  kick:  ()=>{ noise(.08,.5,800); tone(220,90,.12,'sine',.4); },
+  slip:  ()=>{ tone(260,1600,.45,'sawtooth',.06); },
+  scoop: ()=>{ noise(.5,.25,500,0,.4); },
+  rumble:()=>{ noise(1.1,.35,180,0,.5); },
+  spray: ()=>{ noise(1.2,.25,3200,0,.5); },
+  crow:  ()=>{ const s=[[500,700,.18],[700,900,.18],[900,1000,.5],[1000,600,.45]]; let d=0;
+               s.forEach(([a,b,t])=>{ tone(a,b,t,'sawtooth',.09,d); tone(a*1.5,b*1.5,t,'square',.03,d); d+=t*.9; }); },
+  hic:   ()=>{ tone(900,1400,.08,'square',.12); },
+  pfft:  ()=>{ noise(.3,.3,900,0,2); },
+  giggle:()=>{ [0,.12,.24,.36].forEach(d=>tone(900,1300,.09,'sine',.18,d)); },
+};
+
+/* =====================================================================
+   Tiện ích SVG + hoạt hình
+   ===================================================================== */
+const NS='http://www.w3.org/2000/svg';
+const stage=document.getElementById('stage');
+const $=s=>stage.querySelector(s);
+const $$=s=>[...stage.querySelectorAll(s)];
+let runId=0;                         // đổi màn thì hoạt hình cũ tự dừng
+const NEVER=()=>new Promise(()=>{});  // trò đang diễn dở mà bé đổi màn: treo luôn, không chạy tiếp vào màn mới
+const wait=ms=>{ const r=runId; return new Promise(ok=>setTimeout(ok,ms)).then(()=>r===runId?undefined:NEVER()); };
+function A(el,kf,o){
+  if(!el) return Promise.resolve();
+  const opt=Object.assign({duration:500,easing:'ease-in-out',fill:'forwards'}, typeof o==='number'?{duration:o}:o);
+  const r=runId, an=el.animate(kf,opt); return an.finished.catch(()=>{}).then(()=>r===runId?undefined:NEVER());
+}
+function loop(el,kf,o){ if(!el) return; return el.animate(kf,Object.assign({duration:1000,iterations:Infinity,easing:'ease-in-out'},typeof o==='number'?{duration:o}:o)); }
+const FB='transform-box:fill-box;transform-origin:50% 100%';
+const FC='transform-box:fill-box;transform-origin:50% 50%';
+function add(html,parent){ const g=document.createElementNS(NS,'g'); g.innerHTML=html; (parent||$('#fx')).appendChild(g); return g; }
+function show(el,on){ if(el) el.style.display=on?'':'none'; }
+
+/* mắt, miệng chung cho mọi nhân vật */
+function eyes(cx,cy,gap,r){
+  return `<g class="eyes" style="${FC}">
+    <g class="pup"><circle cx="${cx-gap}" cy="${cy}" r="${r}" fill="#222"/><circle cx="${cx-gap+r*.35}" cy="${cy-r*.38}" r="${r*.36}" fill="#fff"/>
+    <circle cx="${cx+gap}" cy="${cy}" r="${r}" fill="#222"/><circle cx="${cx+gap+r*.35}" cy="${cy-r*.38}" r="${r*.36}" fill="#fff"/></g></g>
+  <g class="xeyes" style="display:none" stroke="#222" stroke-width="4" stroke-linecap="round">
+    <path d="M${cx-gap-r} ${cy-r} l${2*r} ${2*r} M${cx-gap+r} ${cy-r} l${-2*r} ${2*r}"/>
+    <path d="M${cx+gap-r} ${cy-r} l${2*r} ${2*r} M${cx+gap+r} ${cy-r} l${-2*r} ${2*r}"/></g>
+  <g class="happyeyes" style="display:none" stroke="#222" stroke-width="4" stroke-linecap="round" fill="none">
+    <path d="M${cx-gap-r} ${cy+2} q${r} ${-2*r} ${2*r} 0"/><path d="M${cx+gap-r} ${cy+2} q${r} ${-2*r} ${2*r} 0"/></g>`;
+}
+function cheeks(cx,cy,gap){ return `<ellipse cx="${cx-gap}" cy="${cy}" rx="9" ry="6" fill="#FF8FA3" opacity=".55"/><ellipse cx="${cx+gap}" cy="${cy}" rx="9" ry="6" fill="#FF8FA3" opacity=".55"/>`; }
+function mouths(cx,cy,w){
+  return `<path class="mouth" d="M${cx-w} ${cy} q${w} ${w*.9} ${2*w} 0" stroke="#222" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <ellipse class="mouth-o" style="display:none" cx="${cx}" cy="${cy+4}" rx="${w*.55}" ry="${w*.7}" fill="#5A1A1A"/>`;
+}
+function face(el,mode){            // 'normal' | 'x' | 'happy' | 'o'
+  const g=el||stage;
+  g.querySelectorAll('.eyes').forEach(e=>show(e,mode!=='x'&&mode!=='happy'));
+  g.querySelectorAll('.xeyes').forEach(e=>show(e,mode==='x'));
+  g.querySelectorAll('.happyeyes').forEach(e=>show(e,mode==='happy'));
+  g.querySelectorAll('.mouth').forEach(e=>show(e,mode!=='o'&&mode!=='x'));
+  g.querySelectorAll('.mouth-o').forEach(e=>show(e,mode==='o'||mode==='x'));
+}
+function blink(el){
+  const e=el&&el.querySelector('.eyes'); if(!e) return;
+  const an=e.animate([{transform:'scaleY(1)'},{transform:'scaleY(1)',offset:.92},{transform:'scaleY(.1)',offset:.96},{transform:'scaleY(1)'}],{duration:3200,iterations:Infinity});
+  return an;
+}
+
+/* hiệu ứng chung */
+function floatText(txt,x,y,size=40,color='#fff'){
+  const g=add(`<text x="${x}" y="${y}" font-size="${size}" font-weight="800" text-anchor="middle" fill="${color}"
+    stroke="#2B2A28" stroke-width="6" paint-order="stroke" font-family="Baloo 2, sans-serif">${txt}</text>`);
+  A(g,[{transform:'translateY(0)',opacity:0},{transform:'translateY(-14px)',opacity:1,offset:.2},{transform:'translateY(-70px)',opacity:0}],{duration:1600,easing:'ease-out'})
+    .then(()=>g.remove());
+}
+function bubble(txt,x,y,size=44){
+  const w=txt.length*size*.52+40;
+  const g=add(`<g style="${FB}"><rect x="${x-w/2}" y="${y-size-16}" width="${w}" height="${size+26}" rx="24" fill="#fff" stroke="#2B2A28" stroke-width="4"/>
+    <path d="M${x-14} ${y+8} l10 26 l14 -26z" fill="#fff" stroke="#2B2A28" stroke-width="4" stroke-linejoin="round"/>
+    <rect x="${x-16}" y="${y+2}" width="32" height="8" fill="#fff"/>
+    <text x="${x}" y="${y-6}" font-size="${size}" font-weight="800" text-anchor="middle" fill="#2B2A28" font-family="Baloo 2, sans-serif">${txt}</text></g>`);
+  A(g.firstChild,[{transform:'scale(0)'},{transform:'scale(1.15)',offset:.7},{transform:'scale(1)'}],{duration:350});
+  return g;
+}
+function starsAt(x,y,r=46){
+  const g=add(`<g transform="translate(${x},${y})"><g class="spin">${[0,1,2].map(i=>{const a=i*2.094;
+    return `<path transform="translate(${Math.cos(a)*r},${Math.sin(a)*r*.4})" d="M0 -13 L4 -4 L13 -4 L6 2 L9 12 L0 6 L-9 12 L-6 2 L-13 -4 L-4 -4Z" fill="#FFD23F" stroke="#C6890C" stroke-width="2"/>`}).join('')}</g></g>`);
+  loop(g.querySelector('.spin'),[{transform:'scaleY(1) rotate(0deg)'},{transform:'rotate(360deg)'}],{duration:1100,easing:'linear'});
+  return g;
+}
+function drops(x,y,n,opts={}){            // giọt nước / hạt cát văng ra
+  const col=opts.color||'#4AA8E8', spread=opts.spread||120, up=opts.up||120, fall=opts.fall||160, dur=opts.dur||900;
+  for(let i=0;i<n;i++){
+    const g=add(`<ellipse cx="${x}" cy="${y}" rx="${opts.r||7}" ry="${(opts.r||7)*1.3}" fill="${col}" opacity=".9"/>`);
+    const dx=(Math.random()-.5)*2*spread, uy=-Math.random()*up;
+    A(g,[{transform:'translate(0,0)',opacity:1},{transform:`translate(${dx*.6}px,${uy}px)`,offset:.4},{transform:`translate(${dx}px,${fall}px)`,opacity:0}],
+      {duration:dur*(.7+Math.random()*.6),easing:'ease-in',delay:(opts.stagger||0)*i}).then(()=>g.remove());
+  }
+}
+function shake(px=10,ms=400){ A(stage,[{transform:'translate(0,0)'},{transform:`translate(${px}px,${-px/2}px)`},{transform:`translate(${-px}px,${px/2}px)`},{transform:`translate(${px/2}px,0)`},{transform:'translate(0,0)'}],{duration:ms,fill:'none'}); }
+function hop(el){ return A(el,[{transform:'translateY(0) scale(1,1)'},{transform:'translateY(4px) scale(1.08,.9)',offset:.2},{transform:'translateY(-30px) scale(.95,1.05)',offset:.55},{transform:'translateY(0) scale(1,1)'}],{duration:450,fill:'none'}); }
+
+/* =====================================================================
+   Nền
+   ===================================================================== */
+const SKY=`<defs><linearGradient id="sky" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#8FD3E8"/><stop offset="1" stop-color="#E6F7FB"/></linearGradient></defs>
+  <rect x="-400" y="-400" width="1600" height="800" fill="url(#sky)"/>
+  <g fill="#fff" opacity=".85"><ellipse cx="140" cy="70" rx="60" ry="20"/><ellipse cx="170" cy="58" rx="34" ry="24"/>
+  <ellipse cx="620" cy="110" rx="50" ry="16"/><ellipse cx="645" cy="100" rx="28" ry="18"/></g>`;
+const GRASS=`<path d="M-400 330 Q 150 300 400 325 T 1200 320 V 800 H -400Z" fill="#A8D47E"/>
+  <rect x="-400" y="360" width="1600" height="440" fill="#7EBF4A"/>
+  <path d="M-400 360 H1200" stroke="#5E9E34" stroke-width="4"/>`;
+const BG={
+  room:`<rect x="-400" y="-400" width="1600" height="800" fill="#FCE9C8"/>
+    <g fill="#F7DDB0">${Array.from({length:14},(_,i)=>`<rect x="${-300+i*90}" y="-400" width="40" height="760"/>`).join('')}</g>
+    <rect x="80" y="70" width="150" height="120" rx="10" fill="#8FD3E8" stroke="#B5793D" stroke-width="10"/>
+    <path d="M155 70 V190 M80 130 H230" stroke="#B5793D" stroke-width="8"/>
+    <rect x="590" y="90" width="110" height="80" rx="6" fill="#fff" stroke="#E0632A" stroke-width="8"/>
+    <circle cx="625" cy="125" r="14" fill="#F5B21E"/><path d="M600 160 l30 -25 l20 15 l25 -22 l20 32z" fill="#7EBF4A"/>
+    <rect x="-400" y="350" width="1600" height="450" fill="#C98B50"/>
+    <g stroke="#B5793D" stroke-width="3">${Array.from({length:14},(_,i)=>`<path d="M${-300+i*90} 350 V800"/>`).join('')}</g>
+    <path d="M-400 350 H1200" stroke="#9C6634" stroke-width="6"/>
+    <ellipse cx="400" cy="368" rx="210" ry="22" fill="#E0632A" opacity=".55"/>`,
+  park:SKY+GRASS,
+  site:SKY+`<path d="M-400 330 Q 150 305 400 328 T 1200 322 V 800 H -400Z" fill="#E9C88E"/>
+    <rect x="-400" y="360" width="1600" height="440" fill="#C9A06A"/>
+    <path d="M-400 360 H1200" stroke="#A97F4A" stroke-width="4"/>
+    <g transform="translate(60,300)"><path d="M0 60 L18 0 L36 60z" fill="#F57C20"/><rect x="6" y="22" width="24" height="7" fill="#fff"/><rect x="2" y="40" width="32" height="7" fill="#fff"/></g>`,
+  farm:SKY+`<circle cx="0" cy="0" r="0"/>`,
+  pond:SKY,
+};
+
+/* =====================================================================
+   Nhân vật (toạ độ gốc: giữa chân, mặt đất = y 0)
+   ===================================================================== */
+const C={
+cat:()=>`
+  <g transform="translate(46,-40)"><path class="tail" d="M0 0 C40 -5 58 -40 40 -84" stroke="#E8892B" stroke-width="16" fill="none" stroke-linecap="round"/></g>
+  <ellipse cx="0" cy="-52" rx="58" ry="52" fill="#F5A54A"/>
+  <ellipse cx="0" cy="-42" rx="33" ry="32" fill="#FFE3BD"/>
+  <ellipse cx="-30" cy="-6" rx="22" ry="11" fill="#F5A54A"/><ellipse cx="30" cy="-6" rx="22" ry="11" fill="#F5A54A"/>
+  <circle cx="-42" cy="-74" r="14" fill="#F5A54A"/><circle cx="42" cy="-74" r="14" fill="#F5A54A"/>
+  <g class="head">
+    <path d="M-44 -150 L-38 -208 L-4 -172Z" fill="#F5A54A"/><path d="M44 -150 L38 -208 L4 -172Z" fill="#F5A54A"/>
+    <path d="M-36 -160 L-34 -194 L-14 -172Z" fill="#FFB3C1"/><path d="M36 -160 L34 -194 L14 -172Z" fill="#FFB3C1"/>
+    <circle cx="0" cy="-140" r="52" fill="#F5A54A"/>
+    <path d="M-12 -190 l5 16 M0 -192 v17 M12 -190 l-5 16" stroke="#E07F22" stroke-width="5" stroke-linecap="round"/>
+    ${eyes(0,-146,19,8)}${cheeks(0,-124,30)}
+    <path d="M-6 -130 h12 l-6 7z" fill="#FF7A93"/>
+    ${mouths(0,-120,9)}
+    <path d="M-28 -126 h-30 M-28 -118 l-28 6 M28 -126 h30 M28 -118 l28 6" stroke="#8a5a2b" stroke-width="2.5" stroke-linecap="round"/>
+  </g>`,
+dog:(col='#C88A4A',ear='#8B5A2B')=>`
+  <g transform="translate(44,-56)"><path class="tail" d="M0 0 C25 -10 30 -35 22 -55" stroke="${col}" stroke-width="14" fill="none" stroke-linecap="round" style="transform-origin:0 0"/></g>
+  <ellipse cx="0" cy="-48" rx="52" ry="46" fill="${col}"/>
+  <ellipse cx="0" cy="-40" rx="30" ry="28" fill="#F6DDB8"/>
+  <ellipse cx="-28" cy="-6" rx="20" ry="11" fill="${col}"/><ellipse cx="28" cy="-6" rx="20" ry="11" fill="${col}"/>
+  <g class="head">
+    <ellipse cx="-46" cy="-136" rx="17" ry="34" fill="${ear}" transform="rotate(18 -46 -136)"/>
+    <ellipse cx="46" cy="-136" rx="17" ry="34" fill="${ear}" transform="rotate(-18 46 -136)"/>
+    <circle cx="0" cy="-138" r="46" fill="${col}"/>
+    <circle cx="-17" cy="-150" r="13" fill="${ear}" opacity=".35"/>
+    ${eyes(0,-148,17,7.5)}
+    <ellipse cx="0" cy="-118" rx="24" ry="18" fill="#F6DDB8"/>
+    <ellipse cx="0" cy="-127" rx="9" ry="6.5" fill="#222"/>
+    ${mouths(0,-114,8)}
+    <path class="tongue" d="M-5 -108 q5 16 10 0z" fill="#FF6F8A"/>
+  </g>`,
+bear:()=>`
+  <ellipse cx="0" cy="-58" rx="64" ry="60" fill="#9A6332"/>
+  <ellipse cx="0" cy="-50" rx="38" ry="38" fill="#D9A877"/>
+  <ellipse cx="-34" cy="-6" rx="24" ry="12" fill="#9A6332"/><ellipse cx="34" cy="-6" rx="24" ry="12" fill="#9A6332"/>
+  <ellipse cx="-56" cy="-80" rx="16" ry="24" fill="#9A6332" transform="rotate(25 -56 -80)"/>
+  <g class="head">
+    <circle cx="-42" cy="-196" r="19" fill="#9A6332"/><circle cx="42" cy="-196" r="19" fill="#9A6332"/>
+    <circle cx="-42" cy="-196" r="10" fill="#D9A877"/><circle cx="42" cy="-196" r="10" fill="#D9A877"/>
+    <circle cx="0" cy="-152" r="54" fill="#9A6332"/>
+    ${eyes(0,-162,20,8)}${cheeks(0,-136,34)}
+    <ellipse cx="0" cy="-132" rx="24" ry="19" fill="#D9A877"/>
+    <ellipse cx="0" cy="-141" rx="10" ry="7" fill="#3a2210"/>
+    ${mouths(0,-128,8)}
+  </g>
+  <g id="wet" style="opacity:0">
+    <path d="M-50 -180 Q-30 -215 0 -208 Q30 -215 50 -180 Q40 -170 30 -178 Q20 -165 10 -176 Q0 -162 -10 -176 Q-20 -165 -30 -178 Q-40 -170 -50 -180Z" fill="#6EC3F5" opacity=".9"/>
+    <path d="M-48 -150 q-4 22 2 30 q6 -8 2 -30z M50 -140 q-4 22 2 30 q6 -8 2 -30z M-30 -60 q-4 22 2 30 q6 -8 2 -30z M30 -80 q-4 22 2 30 q6 -8 2 -30z" fill="#6EC3F5"/>
+  </g>
+  <g transform="translate(66,-92)"><g class="hand">
+    <path d="M-17 0 L-21 -58 L21 -58 L17 0Z" fill="#E8F7FF" stroke="#7FB8D8" stroke-width="3"/>
+    <path class="water" style="${FB}" d="M-16 -3 L-19.5 -44 L19.5 -44 L16 -3Z" fill="#4AA8E8"/>
+    <ellipse cx="-6" cy="-20" rx="17" ry="14" fill="#9A6332"/>
+  </g></g>`,
+banana:()=>`
+  <g class="legL" transform="translate(-14,-36)"><g class="lg" style="transform-origin:0 0"><path d="M0 0 V30" stroke="#5A3A1A" stroke-width="7" stroke-linecap="round"/><ellipse cx="6" cy="33" rx="13" ry="7" fill="#E0632A"/></g></g>
+  <g class="legR" transform="translate(16,-36)"><g class="lg" style="transform-origin:0 0"><path d="M0 0 V30" stroke="#5A3A1A" stroke-width="7" stroke-linecap="round"/><ellipse cx="6" cy="33" rx="13" ry="7" fill="#E0632A"/></g></g>
+  <path d="M-30 -40 C-60 -110 -40 -190 10 -215 C2 -170 -6 -120 30 -40 C14 -30 -14 -30 -30 -40Z" fill="#FFD43B" stroke="#E0A800" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M10 -215 l4 -14 l9 3 l-4 14z" fill="#6B4A1E"/>
+  <path d="M-14 -45 C-30 -100 -20 -160 4 -196" stroke="#FFE88A" stroke-width="7" fill="none" stroke-linecap="round"/>
+  ${eyes(-5,-120,13,7)}${cheeks(-5,-102,22)}${mouths(-5,-96,8)}
+  <g transform="translate(-40,-90)"><path d="M0 0 l-22 18" stroke="#5A3A1A" stroke-width="6" stroke-linecap="round"/></g>
+  <g transform="translate(24,-90)"><path d="M0 0 l22 18" stroke="#5A3A1A" stroke-width="6" stroke-linecap="round"/></g>`,
+peel:()=>`<path d="M-50 0 C-40 -20 -20 -22 -8 -14 C-6 -30 6 -30 8 -14 C22 -24 40 -20 50 0 C30 -6 14 -4 0 -2 C-14 -4 -30 -6 -50 0Z" fill="#FFD43B" stroke="#E0A800" stroke-width="4"/>`,
+monkey:()=>`
+  <path class="tail" d="M40 -30 C110 -20 110 -120 70 -112 C46 -106 54 -82 72 -88" stroke="#8B5A2B" stroke-width="11" fill="none" stroke-linecap="round"/>
+  <ellipse cx="0" cy="-55" rx="46" ry="52" fill="#8B5A2B"/>
+  <ellipse cx="0" cy="-50" rx="29" ry="35" fill="#E8C39E"/>
+  <ellipse cx="-26" cy="-6" rx="20" ry="11" fill="#8B5A2B"/><ellipse cx="26" cy="-6" rx="20" ry="11" fill="#8B5A2B"/>
+  <path d="M-38 -82 q-30 20 -16 46" stroke="#8B5A2B" stroke-width="14" fill="none" stroke-linecap="round"/>
+  <g class="head">
+    <circle cx="-52" cy="-146" r="19" fill="#8B5A2B"/><circle cx="52" cy="-146" r="19" fill="#8B5A2B"/>
+    <circle cx="-52" cy="-146" r="10" fill="#E8C39E"/><circle cx="52" cy="-146" r="10" fill="#E8C39E"/>
+    <circle cx="0" cy="-148" r="48" fill="#8B5A2B"/>
+    <ellipse cx="0" cy="-134" rx="36" ry="28" fill="#E8C39E"/>
+    <circle cx="-15" cy="-158" r="16" fill="#E8C39E"/><circle cx="15" cy="-158" r="16" fill="#E8C39E"/>
+    ${eyes(0,-158,15,7)}
+    <circle cx="-5" cy="-138" r="2.5" fill="#5a3a1a"/><circle cx="5" cy="-138" r="2.5" fill="#5a3a1a"/>
+    ${mouths(0,-126,11)}
+    <g transform="translate(0,-118)"><ellipse class="tongue" style="display:none;transform-origin:0 0" cx="0" cy="8" rx="9" ry="11" fill="#FF6F8A"/></g>
+    <g class="drips" style="opacity:0" fill="#FF9EC0"><path d="M-30 -190 q-3 22 3 26 q6 -4 3 -26z"/><path d="M22 -192 q-3 30 3 34 q6 -4 3 -34z"/><path d="M-4 -196 q-3 16 3 20 q6 -4 3 -20z"/></g>
+  </g>
+  <g transform="translate(50,-84)"><g class="ice">
+    <path d="M-14 -4 L0 40 L14 -4Z" fill="#E5A85C" stroke="#B5793D" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M-9 6 l14 10 M-5 18 l10 -8" stroke="#B5793D" stroke-width="2"/>
+    <circle class="scoop" cx="0" cy="-14" r="17" fill="#FF9EC0"/>
+    <circle cx="0" cy="24" r="11" fill="#8B5A2B"/>
+  </g></g>`,
+rooster:()=>`
+  <g stroke="#E5A00F" stroke-width="6" stroke-linecap="round" fill="none"><path d="M-12 0 V-36 M12 0 V-36 M-22 0 h20 M2 0 h20"/></g>
+  <g class="fea f1" style="${FC}"><ellipse cx="-62" cy="-118" rx="14" ry="44" fill="#2E8B57" transform="rotate(-38 -62 -118)"/></g>
+  <g class="fea f2" style="${FC}"><ellipse cx="-74" cy="-100" rx="13" ry="40" fill="#E0632A" transform="rotate(-62 -74 -100)"/></g>
+  <g class="fea f3" style="${FC}"><ellipse cx="-50" cy="-128" rx="12" ry="40" fill="#3B82C4" transform="rotate(-12 -50 -128)"/></g>
+  <ellipse cx="0" cy="-76" rx="58" ry="46" fill="#fff" stroke="#E5E1D8" stroke-width="3"/>
+  <ellipse class="bum" cx="-50" cy="-82" rx="14" ry="10" fill="#FFC9D2" style="display:none"/>
+  <g class="wing" style="${FC}"><ellipse cx="4" cy="-76" rx="32" ry="22" fill="#F1EDE4"/><path d="M-18 -72 q20 14 44 0" stroke="#DDD6C8" stroke-width="3" fill="none"/></g>
+  <g class="head" style="transform-box:fill-box;transform-origin:20% 100%">
+    <path d="M24 -110 Q30 -136 40 -146 L56 -140 Q52 -118 50 -100Z" fill="#fff"/>
+    <circle cx="30" cy="-164" r="11" fill="#E53935"/><circle cx="43" cy="-170" r="12" fill="#E53935"/><circle cx="56" cy="-164" r="10" fill="#E53935"/>
+    <circle cx="44" cy="-140" r="26" fill="#fff"/>
+    <ellipse cx="60" cy="-118" rx="8" ry="12" fill="#E53935"/>
+    <circle cx="50" cy="-145" r="6" fill="#222"/><circle cx="52" cy="-147" r="2.2" fill="#fff"/>
+    <g class="beak"><path d="M64 -144 L88 -137 L64 -130Z" fill="#F5B21E"/></g>
+    <g class="beako" style="display:none"><path d="M64 -146 L90 -152 L66 -138Z" fill="#F5B21E"/><path d="M64 -132 L88 -122 L64 -126Z" fill="#E5A00F"/><path d="M66 -138 L80 -134 L66 -130Z" fill="#7A1A1A"/></g>
+    <ellipse class="blush" cx="40" cy="-128" rx="8" ry="5" fill="#FF8FA3" opacity="0"/>
+  </g>`,
+elephant:()=>`
+  <path d="M100 -90 q22 10 18 36" stroke="#8C97A3" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <rect x="-46" y="-50" width="30" height="50" rx="12" fill="#8C97A3"/><rect x="50" y="-50" width="30" height="50" rx="12" fill="#8C97A3"/>
+  <ellipse cx="20" cy="-90" rx="88" ry="64" fill="#9AA5B1"/>
+  <rect x="-20" y="-52" width="30" height="52" rx="12" fill="#9AA5B1"/><rect x="74" y="-52" width="30" height="52" rx="12" fill="#9AA5B1"/>
+  <g class="head">
+    <g transform="translate(-92,-118)"><g class="trunk"><path d="M0 0 C-18 26 -8 64 -30 92" stroke="#9AA5B1" stroke-width="26" fill="none" stroke-linecap="round"/>
+      <path d="M-40 92 h20" stroke="#7E8994" stroke-width="5" stroke-linecap="round"/></g></g>
+    <circle cx="-62" cy="-138" r="54" fill="#9AA5B1"/>
+    <g transform="translate(-28,-150)"><ellipse class="ear" cx="22" cy="10" rx="40" ry="52" fill="#B4BEC8" stroke="#9AA5B1" stroke-width="6" style="transform-origin:0 0"/></g>
+    <circle cx="-82" cy="-150" r="8" fill="#222"/><circle cx="-79" cy="-153" r="3" fill="#fff"/>
+    <path d="M-110 -108 q8 4 16 -2" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+    <ellipse cx="-58" cy="-122" rx="10" ry="6" fill="#FF8FA3" opacity=".55"/>
+  </g>
+  <g id="wet" style="opacity:0" fill="#6EC3F5">
+    <path d="M-110 -190 Q-60 -210 -10 -186 Q40 -170 90 -150 Q80 -138 70 -146 Q55 -132 45 -150 Q20 -140 10 -160 Q-20 -150 -30 -175 Q-60 -168 -70 -186 Q-95 -175 -110 -190Z" opacity=".9"/>
+    <path d="M-90 -140 q-4 22 2 30 q6 -8 2 -30z M10 -110 q-4 22 2 30 q6 -8 2 -30z M70 -100 q-4 22 2 30 q6 -8 2 -30z"/>
+  </g>`,
+excavator:()=>`
+  <g class="tracks"><rect x="-120" y="-38" width="230" height="38" rx="19" fill="#3a3a3a"/>
+    ${[-96,-56,-16,24,64,90].map(x=>`<circle cx="${x}" cy="-19" r="12" fill="#888" stroke="#555" stroke-width="3"/>`).join('')}</g>
+  <g class="body" style="${FB}">
+    <rect x="-100" y="-74" width="186" height="38" rx="10" fill="#F5B21E" stroke="#C6890C" stroke-width="3"/>
+    <rect x="28" y="-120" width="12" height="48" rx="3" fill="#555"/>
+    <rect x="-90" y="-160" width="100" height="90" rx="14" fill="#F5B21E" stroke="#C6890C" stroke-width="3"/>
+    <rect x="-78" y="-150" width="76" height="52" rx="10" fill="#BFE9F5"/>
+    ${eyes(-40,-128,15,7)}${mouths(-40,-110,7)}
+    <circle cx="-96" cy="-56" r="9" fill="#FFF3B0" stroke="#C6890C" stroke-width="3"/>
+  </g>`,
+arm:()=>`
+  <g class="arm"><path d="M0 0 L120 -110" stroke="#E5A00F" stroke-width="24" stroke-linecap="round"/>
+    <path d="M0 0 L120 -110" stroke="#F5B21E" stroke-width="14" stroke-linecap="round"/>
+    <circle cx="0" cy="0" r="10" fill="#555"/>
+    <g transform="translate(120,-110)"><g class="stick"><path d="M0 0 L70 70" stroke="#E5A00F" stroke-width="18" stroke-linecap="round"/>
+      <circle cx="0" cy="0" r="8" fill="#555"/>
+      <g transform="translate(70,70)"><g class="bucket">
+        <path d="M-8 -6 L34 -2 L38 30 Q14 48 -12 30Z" fill="#555" stroke="#333" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M-12 30 l-4 8 M0 38 l-2 8 M14 41 l0 8 M28 36 l2 8" stroke="#333" stroke-width="4" stroke-linecap="round"/>
+        <ellipse class="sandin" cx="12" cy="-4" rx="24" ry="12" fill="#E5B967" opacity="0"/>
+        <circle cx="0" cy="0" r="7" fill="#777"/>
+      </g></g>
+    </g></g>
+  </g>`,
+};
+
+/* =====================================================================
+   Các màn: câu + nhân vật + trò vui
+   ===================================================================== */
+function heroAt(x,html,id='hero',origin=FB,y=360){ return `<g transform="translate(${x},${y})"><g${id==='hero'?' class="hopper"':''}><g id="${id}" style="${origin}">${html}</g></g></g>`; }
+
+const LEVELS=[
+{ id:'meo', text:'Con mèo đọc sách', bg:'room', thumb:()=>C.cat(),
+  build:()=>`
+    <ellipse id="shadow" cx="400" cy="366" rx="70" ry="12" fill="#000" opacity=".18" style="${FC};transform:scale(0)"/>
+    ${heroAt(400,C.cat())}
+    <g transform="translate(400,-108)"><g id="book" style="${FC}">
+      <g class="bk"><rect x="-30" y="-40" width="60" height="44" rx="5" fill="#3B82C4" stroke="#285E91" stroke-width="3"/><rect x="-20" y="-30" width="40" height="8" rx="3" fill="#FFD23F"/></g>
+      <g class="ob" style="display:none"><path d="M0 -36 Q-22 -46 -46 -38 V4 Q-22 -4 0 6Z" fill="#fff" stroke="#3B82C4" stroke-width="4"/>
+        <path d="M0 -36 Q22 -46 46 -38 V4 Q22 -4 0 6Z" fill="#fff" stroke="#3B82C4" stroke-width="4"/>
+        <path d="M-38 -26 h28 M-38 -16 h28 M-38 -6 h22 M10 -26 h28 M10 -16 h28 M10 -6 h22" stroke="#BBB" stroke-width="3"/></g>
+    </g></g>
+    <g transform="translate(400,360)"><g id="dog" style="${FB};opacity:0">${C.dog('#E6E6E6','#9E9E9E')}</g></g>`,
+  setup(){ // sách nằm trong tay mèo
+    $('#book').parentNode.setAttribute('transform','translate(400,288)');
+    loop($('#hero .tail'),[{transform:'rotate(0deg)'},{transform:'rotate(-14deg)'},{transform:'rotate(0deg)'}],1600);
+    blink($('#hero'));
+  },
+  async gag(){
+    const hero=$('#hero'), book=$('#book'), dog=$('#dog');
+    A(hero,[{transform:'scale(1,1)'},{transform:'scale(1.06,.9)'}],400);
+    A(book,[{transform:'translateY(0)'},{transform:'translateY(20px)'}],400);
+    await A(book.querySelector('.bk'),[{transform:'scaleX(1)'},{transform:'scaleX(0)'}],{duration:220,fill:'none'});
+    show(book.querySelector('.bk'),false); show(book.querySelector('.ob'),true);
+    A(hero.querySelector('.pup'),[{transform:'translateY(0)'},{transform:'translateY(5px)'}],300);
+    floatText('♪',350,200,40,'#3B82C4'); await wait(500); floatText('♫',460,190,46,'#E0632A'); await wait(900);
+    // có tiếng huýt từ trên trời...
+    SFX.whistle(); A(hero.querySelector('.pup'),[{transform:'translateY(5px)'},{transform:'translateY(-6px)'}],300);
+    A($('#shadow'),[{transform:'scale(0)'},{transform:'scale(1)'}],{duration:850,easing:'ease-in'});
+    dog.style.opacity=1;
+    await A(dog,[{transform:'translateY(-720px)'},{transform:'translateY(-112px)'}],{duration:850,easing:'cubic-bezier(.55,0,1,.6)'});
+    SFX.thud(); shake(12);
+    A(hero,[{transform:'scale(1.06,.9)'},{transform:'scale(1.32,.52)'}],{duration:110,easing:'ease-out'});
+    face(hero,'x');
+    A(book,[{transform:'translate(0,20px) rotate(0)'},{transform:'translate(120px,-230px) rotate(400deg)'},{transform:'translate(0px,-212px) rotate(720deg)'}],{duration:900,easing:'ease-out'});
+    await A(dog,[{transform:'translateY(-112px)'},{transform:'translateY(-150px)'},{transform:'translateY(-100px)'}],{duration:380});
+    starsAt(400,250,70);
+    await wait(500); SFX.pop(); face(dog,'happy');
+    loop(dog.querySelector('.tail'),[{transform:'rotate(-20deg)'},{transform:'rotate(25deg)'}],{duration:220,direction:'alternate'});
+    bubble('Gâu! Chào mèo!',560,110,34);
+    await wait(1600);
+  }},
+{ id:'gau', text:'Con gấu uống nước', bg:'park', thumb:()=>C.bear(),
+  build:()=>`${heroAt(400,C.bear())}`,
+  setup(){ blink($('#hero')); loop($('#hero'),[{transform:'scale(1,1)'},{transform:'scale(1.02,.98)'},{transform:'scale(1,1)'}],1800); },
+  async gag(){
+    const hero=$('#hero'), hand=$('#hero .hand'), water=$('#hero .water');
+    hero.getAnimations().forEach(a=>a.cancel());
+    await A(hand,[{transform:'translate(0,0) rotate(0)'},{transform:'translate(-58px,-26px) rotate(-62deg)'}],700);
+    face(hero,'o');
+    for(let i=0;i<3;i++){ SFX.glug(); A(hero.querySelector('.head'),[{transform:'translateY(0)'},{transform:'translateY(-5px)'},{transform:'translateY(0)'}],{duration:300,fill:'none'});
+      A(water,[{transform:`scaleY(${1-i*.25})`},{transform:`scaleY(${.75-i*.25})`}],300); await wait(380); }
+    face(hero,'normal');
+    await wait(250);
+    // nấc một cái... cốc nước bay lên úp vào đầu
+    SFX.hic(); floatText('Hức!',300,150,44);
+    A(hero,[{transform:'translateY(0)'},{transform:'translateY(-40px)'},{transform:'translateY(0)'}],{duration:420,fill:'none'});
+    A(water,[{transform:'scaleY(0)'},{transform:'scaleY(1)'}],10);
+    await A(hand,[{transform:'translate(-58px,-26px) rotate(-62deg)'},{transform:'translate(-60px,-150px) rotate(-190deg)'}],{duration:420,easing:'ease-out'});
+    SFX.splash(); face(hero,'x');
+    drops(400,180,26,{spread:150,up:90,fall:220,dur:1000});
+    await A($('#wet'),[{opacity:0},{opacity:1}],250);
+    A(water,[{transform:'scaleY(1)'},{transform:'scaleY(0)'}],400);
+    await wait(500);
+    // lắc người cho khô
+    face(hero,'happy');
+    for(let i=0;i<2;i++){ SFX.pfft(); drops(400,220,14,{spread:200,up:40,fall:120,dur:700});
+      await A(hero,[{transform:'rotate(0)'},{transform:'rotate(-7deg)'},{transform:'rotate(7deg)'},{transform:'rotate(-7deg)'},{transform:'rotate(0)'}],{duration:500,fill:'none'}); }
+    bubble('Mát quá!',570,120,40);
+    await wait(1500);
+  }},
+{ id:'cho', text:'Con chó đá bóng', bg:'park', thumb:()=>C.dog(),
+  build:()=>`
+    <g transform="translate(700,360)"><rect x="-16" y="-130" width="32" height="130" rx="8" fill="#9A6332"/>
+      <g id="crown" style="transform-box:fill-box;transform-origin:50% 100%"><circle cx="0" cy="-170" r="60" fill="#4E8A22"/><circle cx="-44" cy="-140" r="40" fill="#5E9E34"/><circle cx="44" cy="-140" r="40" fill="#5E9E34"/>
+      <circle cx="-14" cy="-190" r="9" fill="#E53935" id="apple"/><circle cx="26" cy="-150" r="9" fill="#E53935"/></g></g>
+    ${heroAt(250,C.dog())}
+    <g transform="translate(350,360)"><g id="ball" style="${FC}"><circle cx="0" cy="-30" r="30" fill="#fff" stroke="#222" stroke-width="3"/>
+      <path d="M0 -42 l11 8 l-4 13 h-14 l-4 -13z" fill="#222"/><path d="M-26 -44 l10 6 M26 -44 l-10 6 M-20 -8 l8 -8 M20 -8 l-8 -8" stroke="#222" stroke-width="3"/></g></g>`,
+  setup(){ blink($('#hero')); loop($('#hero .tail'),[{transform:'rotate(-15deg)'},{transform:'rotate(20deg)'}],{duration:300,direction:'alternate'}); },
+  async gag(){
+    const hero=$('#hero'), ball=$('#ball');
+    await A(hero,[{transform:'translateX(0)'},{transform:'translateX(-30px) rotate(-6deg)'}],350);
+    SFX.kick();
+    A(hero,[{transform:'translateX(-30px) rotate(-6deg)'},{transform:'translateX(30px) rotate(10deg)'},{transform:'translateX(0) rotate(0)'}],{duration:400});
+    await A(ball,[{transform:'translate(0,0) rotate(0)'},{transform:'translate(170px,-200px) rotate(360deg)',offset:.5},{transform:'translate(318px,-110px) rotate(720deg)'}],{duration:700,easing:'linear'});
+    SFX.bonk(); floatText('Bốp!',650,190,40,'#FFD23F');
+    A($('#crown'),[{transform:'rotate(0)'},{transform:'rotate(5deg)'},{transform:'rotate(-5deg)'},{transform:'rotate(0)'}],{duration:500,fill:'none'});
+    drops(690,170,10,{color:'#5E9E34',spread:80,up:20,fall:190,dur:1300,r:6});
+    face(hero,'o');
+    await A(ball,[{transform:'translate(318px,-110px) rotate(720deg)'},{transform:'translate(120px,-330px) rotate(360deg)',offset:.5},{transform:'translate(-100px,-205px) rotate(0deg)'}],{duration:850,easing:'linear'});
+    SFX.boing(); face(hero,'x');
+    A(hero,[{transform:'rotate(0)'},{transform:'rotate(-84deg)'}],{duration:450,easing:'cubic-bezier(.5,0,1,1)'});
+    await A(ball,[{transform:'translate(-100px,-205px)'},{transform:'translate(-20px,-260px)',offset:.35},{transform:'translate(60px,0px)',offset:.8},{transform:'translate(90px,-50px)',offset:.9},{transform:'translate(110px,0px)'}],{duration:1100,easing:'linear'});
+    SFX.thud(); starsAt(160,300,55);
+    await wait(900);
+    bubble('Ối! Bóng ơi...',330,170,36);
+    await wait(1600);
+  }},
+{ id:'xuc', text:'Máy xúc xúc cát', bg:'site', thumb:()=>`<g transform="translate(-20,0)">${C.excavator()}<g transform="translate(60,-80)">${C.arm()}</g></g>`,
+  build:()=>`
+    <g transform="translate(600,360)"><g id="pile" style="${FB}"><path d="M-120 0 Q-60 -110 10 -100 Q80 -110 130 0Z" fill="#E5B967"/><path d="M-60 -60 q20 -10 40 0 M20 -70 q20 -8 36 4" stroke="#C99A48" stroke-width="5" fill="none" stroke-linecap="round"/></g></g>
+    <g transform="translate(260,360)"><g class="hopper"><g id="hero" style="${FB}">${C.excavator()}
+      <g transform="translate(60,-80)">${C.arm()}</g>
+      <g id="mound" style="${FB};transform:scale(0)"><path d="M-140 0 Q-130 -150 -20 -200 Q60 -210 110 -120 Q140 -60 150 0Z" fill="#E5B967"/>
+        <path d="M-80 -120 q20 -12 40 0 M10 -150 q20 -10 36 4 M50 -70 q20 -10 36 4" stroke="#C99A48" stroke-width="5" fill="none" stroke-linecap="round"/>
+        <g class="peek" style="opacity:0"><circle cx="-40" cy="-110" r="12" fill="#fff"/><circle cx="-10" cy="-110" r="12" fill="#fff"/><circle cx="-38" cy="-108" r="6" fill="#222"/><circle cx="-8" cy="-108" r="6" fill="#222"/></g>
+      </g>
+    </g></g></g>`,
+  setup(){ blink($('#hero .body')); loop($('#hero .body'),[{transform:'translateY(0)'},{transform:'translateY(-2px)'},{transform:'translateY(0)'}],400); },
+  async gag(){
+    const hero=$('#hero'), arm=$('#hero .arm'), stick=$('#hero .stick'), bucket=$('#hero .bucket'), sand=$('#hero .sandin');
+    SFX.rumble();
+    // vươn cần xuống đống cát
+    A(arm,[{transform:'rotate(0)'},{transform:'rotate(30deg)'}],900);
+    A(stick,[{transform:'rotate(0)'},{transform:'rotate(-30deg)'}],900);
+    await A(bucket,[{transform:'rotate(0)'},{transform:'rotate(-40deg)'}],900);
+    SFX.scoop(); A($('#pile'),[{transform:'scale(1,1)'},{transform:'scale(.82,.6)'}],500);
+    A(bucket,[{transform:'rotate(-40deg)'},{transform:'rotate(10deg)'}],500); sand.style.opacity=1;
+    await wait(550);
+    // nhấc lên... vòng qua đầu mình
+    face(hero,'happy');
+    A(arm,[{transform:'rotate(30deg)'},{transform:'rotate(-62deg)'}],{duration:1300});
+    A(stick,[{transform:'rotate(-30deg)'},{transform:'rotate(70deg)'}],{duration:1300});
+    await A(bucket,[{transform:'rotate(10deg)'},{transform:'rotate(-30deg)'}],{duration:1300});
+    await wait(200); face(hero,'o');
+    SFX.scoop();
+    await A(bucket,[{transform:'rotate(-30deg)'},{transform:'rotate(120deg)'}],{duration:350});
+    sand.style.opacity=0;
+    drops(250,150,18,{color:'#E5B967',spread:60,up:10,fall:160,dur:600,r:9});
+    const mound=$('#mound');
+    await A(mound,[{transform:'scale(0,0)'},{transform:'scale(1.1,1.1)',offset:.7},{transform:'scale(1,1)'}],{duration:500,easing:'ease-out'});
+    SFX.thud(); shake(6);
+    const pk=mound.querySelector('.peek'); await wait(400); pk.style.opacity=1;
+    for(let i=0;i<2;i++){ await A(pk,[{transform:'scaleY(1)'},{transform:'scaleY(.1)'},{transform:'scaleY(1)'}],{duration:260,fill:'none'}); await wait(250); }
+    // rung mình rũ cát
+    SFX.rumble();
+    await A(mound,[{transform:'translateX(0)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'translateX(0)'}],{duration:600});
+    pk.style.opacity=0;
+    drops(260,200,24,{color:'#E5B967',spread:200,up:80,fall:180,dur:900,r:8});
+    await A(mound,[{transform:'scale(1,1)'},{transform:'scale(1.5,.12)'}],{duration:500,easing:'ease-in'});
+    face(hero,'happy'); SFX.giggle();
+    bubble('Hì hì, xúc nhầm!',300,70,34);
+    await wait(1800);
+  }},
+{ id:'chuoi', text:'Quả chuối đi dạo', bg:'park', thumb:()=>C.banana(),
+  build:()=>`
+    <g transform="translate(560,362)"><g id="peel" style="${FC}">${C.peel()}</g></g>
+    <g transform="translate(120,360)"><g class="hopper"><g id="walker"><g id="hero" style="${FC}">${C.banana()}</g></g></g></g>`,
+  setup(){ blink($('#hero')); loop($('#hero'),[{transform:'rotate(-3deg)'},{transform:'rotate(3deg)'}],{duration:900,direction:'alternate'}); },
+  async gag(){
+    const hero=$('#hero'), walker=$('#walker');
+    hero.getAnimations().forEach(a=>a.cancel());
+    const lg=$$('#hero .lg');
+    const s1=loop(lg[0],[{transform:'rotate(25deg)'},{transform:'rotate(-25deg)'}],{duration:280,direction:'alternate'});
+    const s2=loop(lg[1],[{transform:'rotate(-25deg)'},{transform:'rotate(25deg)'}],{duration:280,direction:'alternate'});
+    const b=loop(hero,[{transform:'translateY(0)'},{transform:'translateY(-8px)'}],{duration:280,direction:'alternate'});
+    floatText('♪',200,180,40,'#3B82C4');
+    await A(walker,[{transform:'translateX(0)'},{transform:'translateX(410px)'}],{duration:2600,easing:'linear'});
+    s1.cancel(); s2.cancel(); b.cancel();
+    SFX.slip(); face(hero,'o');
+    A($('#peel'),[{transform:'translate(0,0) rotate(0)'},{transform:'translate(140px,-60px) rotate(300deg)'},{transform:'translate(200px,0) rotate(540deg)'}],{duration:900,easing:'ease-out'});
+    A(hero,[{transform:'rotate(0)'},{transform:'rotate(-630deg)'}],{duration:1000,easing:'ease-out'});
+    await A(walker,[{transform:'translate(410px,0)'},{transform:'translate(450px,-230px)',offset:.45},{transform:'translate(480px,45px)'}],{duration:1000,easing:'ease-in'});
+    SFX.thud(); shake(8); face(hero,'x');
+    starsAt(650,270,60);
+    // chân đạp đạp trên trời
+    lg.forEach((l,i)=>loop(l,[{transform:'rotate(-30deg)'},{transform:'rotate(30deg)'}],{duration:160,direction:'alternate',delay:i*80}));
+    await wait(1300);
+    face(hero,'happy'); SFX.giggle();
+    bubble('Trơn quá trời!',560,110,36);
+    await wait(1600);
+  }},
+{ id:'khi', text:'Con khỉ ăn kem', bg:'park', thumb:()=>C.monkey(),
+  build:()=>`${heroAt(400,C.monkey())}`,
+  setup(){ blink($('#hero')); loop($('#hero .tail'),[{transform:'rotate(0deg)'},{transform:'rotate(6deg)'}],{duration:900,direction:'alternate'}); },
+  async gag(){
+    const hero=$('#hero'), ice=$('#hero .ice'), tg=$('#hero .tongue'), scoop=$('#hero .scoop');
+    await A(ice,[{transform:'translate(0,0)'},{transform:'translate(-30px,-22px)'}],600);
+    for(let i=0;i<2;i++){
+      show(tg,true); face(hero,'o'); SFX.pop();
+      await A(tg,[{transform:'scaleY(.3)'},{transform:'scaleY(1.5)'},{transform:'scaleY(.3)'}],{duration:380,fill:'none'});
+      show(tg,false); face(hero,'happy'); await wait(350);
+    }
+    face(hero,'normal');
+    // viên kem trượt khỏi ốc quế... bay lên rồi rơi trúng đầu
+    SFX.boing(); scoop.style.display='none';
+    const s=add(`<circle cx="420" cy="238" r="17" fill="#FF9EC0" style="${FC}"/>`).firstChild;
+    A(hero.querySelector('.pup'),[{transform:'translateY(0)'},{transform:'translateY(-6px)'}],300);
+    await A(s,[{transform:'translate(0,0) scale(1)'},{transform:'translate(-10px,-200px) scale(1.1)',offset:.5},{transform:'translate(-20px,-74px) scale(1.5,1)'}],{duration:1000,easing:'ease-in-out'});
+    SFX.splash(); face(hero,'o');
+    const drip=hero.querySelector('.drips');
+    A(drip,[{opacity:0,transform:'translateY(-10px)'},{opacity:1,transform:'translateY(10px)'}],600);
+    await wait(700);
+    // thè lưỡi dài liếm
+    show(tg,true);
+    tg.style.transformOrigin='0 0';
+    await A(tg,[{transform:'scale(1,.3)'},{transform:'scale(1.3,3.2)'}],{duration:400});
+    SFX.giggle();
+    await A(tg,[{transform:'scale(1.3,3.2) rotate(0deg)'},{transform:'scale(1.3,3.2) rotate(25deg)'},{transform:'scale(1.3,3.2) rotate(-25deg)'},{transform:'scale(1.3,3.2) rotate(0deg)'}],{duration:800});
+    await A(tg,[{transform:'scale(1.3,3.2)'},{transform:'scale(1,.3)'}],300);
+    show(tg,false); face(hero,'happy');
+    hop(hero);
+    bubble('Kem đội đầu!',590,110,38);
+    await wait(1800);
+  }},
+{ id:'ga', text:'Con gà trống gáy', bg:'farm', thumb:()=>C.rooster(),
+  build:()=>`
+    <g id="sun" transform="translate(650,330)"><g class="s"><g class="rays" stroke="#FFB300" stroke-width="8" stroke-linecap="round">${Array.from({length:10},(_,i)=>{const a=i*.628;return `<path d="M${Math.cos(a)*58} ${Math.sin(a)*58} L${Math.cos(a)*78} ${Math.sin(a)*78}"/>`}).join('')}</g>
+      <circle r="48" fill="#FFD23F"/>${eyes(0,-6,16,6)}${mouths(0,14,9)}</g></g>
+    <path d="M400 360 Q560 230 760 260 Q980 290 1200 280 V800 H400Z" fill="#8CC85E"/>
+    ${GRASS}
+    <g transform="translate(120,360)"><rect x="0" y="-120" width="150" height="120" fill="#D9534F"/><path d="M-10 -120 L75 -190 L160 -120Z" fill="#8B3A2A"/><rect x="55" y="-70" width="40" height="70" fill="#fff"/><path d="M55 -70 l40 70 M95 -70 l-40 70" stroke="#D9534F" stroke-width="5"/></g>
+    <g transform="translate(330,330)"><path d="M0 0 h130" stroke="#B5793D" stroke-width="10"/><path d="M10 0 v40 M120 0 v40" stroke="#B5793D" stroke-width="10"/></g>
+    ${heroAt(390,C.rooster(),'hero','',326)}`,
+  setup(){ blink($('#sun .s')); loop($('#hero .head'),[{transform:'rotate(0deg)'},{transform:'rotate(-6deg)'},{transform:'rotate(0deg)'}],1400); },
+  async gag(){
+    const hero=$('#hero'), head=$('#hero .head');
+    head.getAnimations().forEach(a=>a.cancel());
+    // ưỡn ngực lấy hơi
+    await A(hero,[{transform:'scale(1,1)'},{transform:'scale(1.12,1.08)'}],600);
+    await A(head,[{transform:'rotate(0)'},{transform:'rotate(-24deg)'}],300);
+    show(head.querySelector('.beak'),false); show(head.querySelector('.beako'),true);
+    SFX.crow(); const cb=bubble('Ò Ó O O!',470,120,44);
+    for(let i=0;i<4;i++){
+      const r=add(`<circle cx="470" cy="190" r="20" fill="none" stroke="#fff" stroke-width="6"/>`);
+      A(r,[{transform:'scale(1)',opacity:1},{transform:'scale(6)',opacity:0}],{duration:900,easing:'ease-out',delay:i*200}).then(()=>r.remove());
+      r.style.transformBox='fill-box'; r.style.transformOrigin='50% 50%';
+    }
+    shake(6,900);
+    A($('#sun .s'),[{transform:'translateY(0)'},{transform:'translateY(-190px)'},{transform:'translateY(-170px)'}],{duration:900,easing:'ease-out'});
+    // lông đuôi bay hết!
+    const fea=$$('#hero .fea');
+    fea.forEach((f,i)=>A(f,[{transform:'translate(0,0) rotate(0)'},{transform:`translate(${-120-i*50}px,${-180+i*40}px) rotate(${-300-i*100}deg)`,offset:.5},{transform:`translate(${-160-i*60}px,${60}px) rotate(${-540-i*120}deg)`,opacity:.9}],{duration:1500,easing:'ease-out',delay:300+i*150}));
+    await wait(1400);
+    face($('#sun'),'o'); cb.remove();
+    show(head.querySelector('.beako'),false); show(head.querySelector('.beak'),true);
+    A(hero,[{transform:'scale(1.12,1.08)'},{transform:'scale(1,1)'}],400);
+    await A(head,[{transform:'rotate(-24deg)'},{transform:'rotate(0)'}],300);
+    // quay lại nhìn mông trụi lủi...
+    show(hero.querySelector('.bum'),true);
+    await A(hero,[{transform:'scaleX(1)'},{transform:'scaleX(-1)'}],{duration:300});
+    await wait(500);
+    await A(hero,[{transform:'scaleX(-1)'},{transform:'scaleX(1)'}],{duration:300});
+    head.querySelector('.blush').setAttribute('opacity','.8'); SFX.giggle();
+    A(hero.querySelector('.wing'),[{transform:'translateX(0) rotate(0)'},{transform:'translateX(-40px) rotate(-20deg)'}],400);
+    bubble('Ơ... lông đâu rồi?',350,90,32);
+    await wait(2000);
+  }},
+{ id:'voi', text:'Con voi tắm', bg:'pond', thumb:()=>C.elephant(),
+  build:()=>`
+    <g id="rainbow" style="opacity:0" fill="none" stroke-width="16">
+      ${['#E53935','#FB8C00','#FDD835','#43A047','#1E88E5','#8E24AA'].map((c,i)=>`<path d="M${100+i*16} 360 A${300-i*16} ${250-i*16} 0 0 1 ${700-i*16} 360" stroke="${c}"/>`).join('')}</g>
+    ${GRASS.replace('M-400','M-401')}
+    <ellipse cx="200" cy="392" rx="150" ry="24" fill="#5BB7E8" stroke="#3B97C8" stroke-width="4"/>
+    ${heroAt(470,C.elephant())}
+    <g transform="translate(410,0)"><g id="duck" style="${FC};opacity:0"><ellipse cx="0" cy="0" rx="26" ry="18" fill="#FFD23F"/><circle cx="-14" cy="-20" r="14" fill="#FFD23F"/>
+      <path d="M-26 -22 l-14 4 l14 4z" fill="#F57C20"/><circle cx="-16" cy="-24" r="3" fill="#222"/><path d="M8 -4 q10 -10 18 2" stroke="#E5A00F" stroke-width="3" fill="none"/></g></g>`,
+  setup(){ loop($('#hero .ear'),[{transform:'rotate(0deg)'},{transform:'rotate(10deg)'}],{duration:700,direction:'alternate'});
+    loop($('#hero .trunk'),[{transform:'rotate(0deg)'},{transform:'rotate(8deg)'}],{duration:1100,direction:'alternate'}); },
+  async gag(){
+    const hero=$('#hero'), trunk=$('#hero .trunk');
+    trunk.getAnimations().forEach(a=>a.cancel());
+    // hút nước dưới ao
+    await A(trunk,[{transform:'rotate(0)'},{transform:'rotate(-50deg)'}],600);
+    SFX.glug(); await wait(200); SFX.glug(); await wait(300);
+    await A(trunk,[{transform:'rotate(-50deg)'},{transform:'rotate(150deg)'}],700);
+    SFX.spray();
+    // phun lên trời
+    for(let i=0;i<30;i++){
+      const g=add(`<circle cx="360" cy="160" r="${6+Math.random()*6}" fill="#6EC3F5"/>`);
+      const dx=(Math.random()-.3)*60;
+      A(g,[{transform:'translate(0,0)'},{transform:`translate(${dx}px,-170px)`,offset:.4},{transform:`translate(${dx*2+80+Math.random()*120}px,30px)`,opacity:.6}],{duration:1400,easing:'ease-in-out',delay:i*35}).then(()=>g.remove());
+    }
+    await wait(1100);
+    SFX.splash(); A($('#wet'),[{opacity:0},{opacity:1}],400);
+    drops(490,190,20,{spread:150,up:30,fall:180,dur:900});
+    await wait(400);
+    await A(trunk,[{transform:'rotate(150deg)'},{transform:'rotate(0deg)'}],600);
+    // vịt rơi từ trên trời xuống đầu
+    const duck=$('#duck'); duck.style.opacity=1; SFX.whistle();
+    await A(duck,[{transform:'translateY(-80px)'},{transform:'translateY(178px)'}],{duration:800,easing:'cubic-bezier(.55,0,1,.6)'});
+    SFX.boing();
+    await A(duck,[{transform:'translateY(178px) scale(1.2,.8)'},{transform:'translateY(150px)'},{transform:'translateY(176px)'}],400);
+    floatText('Quác!',330,120,40,'#FFD23F');
+    A($('#rainbow'),[{opacity:0},{opacity:.85}],900);
+    SFX.tada();
+    for(let i=0;i<2;i++) await A(hero,[{transform:'scale(1,1)'},{transform:'scale(1.04,.95)'},{transform:'scale(1,1)'}],{duration:400,fill:'none'});
+    bubble('Tắm vui ghê!',600,100,40);
+    await wait(1800);
+  }},
+];
+
+/* =====================================================================
+   Nhận giọng nói (Web Speech API, tiếng Việt)
+   ===================================================================== */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function norm(s){ return (s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d')
+  .replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim(); }
+function lev(a,b){ const m=a.length,n=b.length; if(Math.abs(m-n)>1) return 9;
+  let p=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){ const c=[i]; for(let j=1;j<=n;j++) c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); p=c; }
+  return p[n]; }
+const same=(t,w)=>t===w||(w.length>=4&&lev(t,w)<=1);
+/** Từ trái sang phải: các token ăn được bao nhiêu chữ cần đọc; trả số chữ và vị trí token cuối đã dùng. */
+function consume(toks,want){ let si=0,ti=0,used=0;
+  while(ti<toks.length&&si<want.length){ if(same(toks[ti],want[si])){ si++; ti++; used=ti; } else ti++; }
+  return {n:si,used}; }
+
+const ears={ rec:null, on:false, used:0, denied:false };
+function listenStart(){
+  if(!SR||ears.denied||ears.on) return;
+  ears.on=true; ears.used=0;
+  const r=new SR(); ears.rec=r;
+  r.lang='vi-VN'; r.continuous=true; r.interimResults=true; r.maxAlternatives=4;
+  r.onstart=()=>setMic('on');
+  r.onresult=e=>{
+    const prev=[]; for(let i=0;i<e.results.length-1;i++) prev.push(e.results[i][0].transcript);
+    const last=e.results[e.results.length-1]; const texts=[];
+    for(let j=0;j<last.length;j++) texts.push(prev.concat(last[j].transcript).join(' '));
+    heard(texts[0]);
+    onSpeech(texts);
+  };
+  r.onerror=e=>{ if(e.error==='not-allowed'||e.error==='service-not-allowed'){ ears.denied=true; setMic('off');
+    hint('Micro bị chặn — bấm vào từng chữ để đọc nhé'); } };
+  r.onend=()=>{ ears.on=false; ears.rec=null;
+    if(game.listening&&!ears.denied) setTimeout(listenStart,150); else setMic(ears.denied||!SR?'off':''); };
+  try{ r.start(); }catch(e){ ears.on=false; }
+}
+function listenStop(){ game.listening=false; if(ears.rec){ try{ ears.rec.abort(); }catch(e){} } setMic(SR&&!ears.denied?'':'off'); }
+function onSpeech(texts){
+  if(!game.listening) return;
+  const want=game.words.slice(game.done).map(norm);
+  let best={n:0,used:0};
+  for(const t of texts){ const toks=norm(t).split(' ').filter(Boolean).slice(ears.used); const r=consume(toks,want); if(r.n>best.n) best=r; }
+  if(best.n>0){ ears.used+=best.used; for(let i=0;i<best.n;i++) readWord(); }
+}
+
+/* =====================================================================
+   Điều khiển trò chơi
+   ===================================================================== */
+const game={ lv:0, words:[], done:0, listening:false };
+const el=id=>document.getElementById(id);
+function setMic(s){ const m=el('mic'); m.className=s||''; m.textContent=s==='off'?'🔇':'🎤'; }
+function hint(t){ el('hint').textContent=t; el('hint').classList.remove('hidden'); }
+function heard(t){ el('heard').textContent=t?('👂 '+t):''; }
+let STARS={}; try{ STARS=JSON.parse(localStorage.getItem('funread-stars')||'{}'); }catch(e){}
+function saveStars(){ try{ localStorage.setItem('funread-stars',JSON.stringify(STARS)); }catch(e){} }
+
+function renderHome(){
+  el('grid').innerHTML=LEVELS.map((L,i)=>`<button class="lv" data-i="${i}">
+    ${STARS[L.id]?'<span class="star">⭐</span>':''}
+    <svg viewBox="-150 -250 300 260" preserveAspectRatio="xMidYMax meet">${L.thumb()}</svg><b>${L.text}</b></button>`).join('');
+  el('grid').querySelectorAll('.lv').forEach(b=>b.onclick=()=>{ ac(); startLevel(+b.dataset.i); });
+  el('note').textContent = SR ? 'Bé đọc to từng chữ, máy sẽ nghe. Nếu máy nghe chưa ra, bố mẹ bấm vào chữ giúp bé nhé.'
+    : 'Trình duyệt này chưa nghe được giọng nói (nên dùng Chrome). Vẫn chơi được: bấm vào từng chữ khi bé đọc xong.';
+}
+
+function buildStage(L){
+  stage.getAnimations && stage.getAnimations().forEach(a=>a.cancel());
+  stage.innerHTML=(BG[L.bg]||BG.park)+L.build()+'<g id="fx"></g>';
+  L.setup&&L.setup();
+}
+function startLevel(i){
+  runId++; listenStop();
+  game.lv=i; const L=LEVELS[i]; game.words=L.text.split(' '); game.done=0;
+  el('home').classList.add('hidden'); el('play').classList.remove('hidden'); el('win').classList.add('hidden');
+  el('sentence').innerHTML=game.words.map(w=>`<span>${w}</span>`).join(' ');
+  el('words').innerHTML=game.words.map((w,k)=>`<button class="w" data-k="${k}">${w}</button>`).join('');
+  el('words').querySelectorAll('.w').forEach(b=>b.onclick=()=>{ ac(); if(+b.dataset.k===game.done) readWord(); });
+  buildStage(L); heard('');
+  hint(SR&&!ears.denied?'Đọc to từng chữ nhé! (bấm vào chữ nếu máy nghe chưa ra)':'Bé đọc xong chữ nào thì bấm vào chữ đó nhé');
+  markCur();
+  game.listening=true; listenStart();
+}
+function markCur(){
+  el('words').querySelectorAll('.w').forEach((b,k)=>{ b.classList.toggle('done',k<game.done); b.classList.toggle('cur',k===game.done); });
+  el('sentence').querySelectorAll('span').forEach((s,k)=>s.classList.toggle('done',k<game.done));
+}
+function readWord(){
+  if(game.done>=game.words.length) return;
+  game.done++; markCur(); SFX.pop();
+  const h=$('.hopper'); if(h) hop(h);
+  if(game.done>=game.words.length) finish();
+}
+async function finish(){
+  listenStop(); const my=++runId;
+  el('hint').classList.add('hidden'); heard('');
+  SFX.ding(); confetti();
+  await wait(700); if(my!==runId) return;
+  await LEVELS[game.lv].gag(); if(my!==runId) return;
+  STARS[LEVELS[game.lv].id]=1; saveStars();
+  el('win').classList.remove('hidden');
+}
+async function replay(){
+  const my=++runId; el('win').classList.add('hidden');
+  buildStage(LEVELS[game.lv]); await wait(500); if(my!==runId) return;
+  await LEVELS[game.lv].gag(); if(my!==runId) return;
+  el('win').classList.remove('hidden');
+}
+function confetti(){
+  const cols=['#F5B21E','#4CB050','#3B82C4','#F06292','#E0632A'];
+  for(let i=0;i<50;i++){ const d=document.createElement('div'); d.className='confetti';
+    d.style.left=Math.random()*100+'vw'; d.style.background=cols[i%cols.length]; document.body.appendChild(d);
+    d.animate([{transform:`translateY(0) rotate(0)`},{transform:`translate(${(Math.random()-.5)*200}px,${innerHeight+40}px) rotate(${720*Math.random()}deg)`}],
+      {duration:1800+Math.random()*1400,easing:'ease-in',delay:Math.random()*300}).finished.then(()=>d.remove()); }
+}
+function goHome(){ runId++; listenStop(); el('play').classList.add('hidden'); el('home').classList.remove('hidden'); renderHome(); }
+
+el('homeBtn').onclick=goHome;
+el('againBtn').onclick=replay;
+el('nextBtn').onclick=()=>startLevel((game.lv+1)%LEVELS.length);
+el('mic').onclick=()=>{ ac(); if(game.listening&&!ears.on){ ears.denied=false; listenStart(); } };
+document.addEventListener('keydown',e=>{ if(e.code==='Space'&&!el('play').classList.contains('hidden')){ e.preventDefault(); readWord(); } });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&ears.rec){ try{ ears.rec.abort(); }catch(e){} } });
+renderHome();
+</script>
+</body>
+</html>
