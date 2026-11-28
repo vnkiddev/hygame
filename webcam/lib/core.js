@@ -152,6 +152,14 @@ const TUNES = {
   wipe: { bpm: 100, fast: 124, beat: 'soft', bass: ['F2', 'C3', 'D3', 'Bb2'],
     notes: 'A5:.5 C6:.5 A5:.5 F5:.5 C5 F5 | G5:.5 E5:.5 C5:.5 E5:.5 G5 C6 | F5:.5 A5:.5 D6:.5 A5:.5 F5 D5 | Bb4:.5 D5:.5 F5:.5 Bb5:.5 A5 G5 | ' +
            'F5:.5 G5:.5 A5:.5 C6:.5 A5 F5 | E5:.5 G5:.5 C6:.5 G5:.5 E5 C5 | D5:.5 F5:.5 A5:.5 F5:.5 D6 A5 | G5:.5 F5:.5 E5:.5 G5:.5 F5 R' },
+  // Pháo hoa: rộn ràng như ngày hội
+  fireworks: { bpm: 118, fast: 132, beat: 'pop', bass: ['C3', 'G2', 'A2', 'F2'],
+    notes: 'G5:.5 C6:.5 E6 D6:.5 C6:.5 G5 | E5:.5 G5:.5 B5 D6 R | A5:.5 C6:.5 E6 D6:.5 C6:.5 A5 | F5:.5 A5:.5 C6 G5 R | ' +
+           'C6:.5 D6:.5 E6:.5 C6:.5 G5 E5 | D5:.5 G5:.5 B5:.5 G5:.5 D6 R | C6:.5 B5:.5 A5:.5 E5:.5 A5 C6 | F5:.5 G5:.5 A5:.5 B5:.5 C6 R' },
+  // Bóng bay bồng bềnh: chậm, nhẹ như gió
+  float: { bpm: 88, fast: 88, beat: 'box', bass: ['D3', 'G2', 'A2', 'D3'],
+    notes: 'F#5 A5 D6:2 | B5 G5 D5:2 | C#5 E5 A5 G5 | F#5:3 R | ' +
+           'A5 B5 A5 F#5 | G5 B5 D6:2 | E6 D6 C#6 A5 | D6:3 R' },
 };
 for (const k in TUNES) { TUNES[k].seq = parseTune(TUNES[k].notes); TUNES[k].bassF = TUNES[k].bass.map(nf); }
 
@@ -448,6 +456,23 @@ const Motion = {
         s += this.energy[my * this.W + mx]; c++;
       }
     return c ? s / c : 0;
+  },
+  // tâm của vùng đang động trong hình tròn (toạ độ màn hình) + lượng động (0..1)
+  centroid(x, y, r) {
+    if (!this.ready) return null;
+    const sx = this.W / W, sy = this.H / H, cx0 = x * sx, cy0 = y * sy, rx = Math.max(1, r * sx), ry = Math.max(1, r * sy);
+    let s = 0, c = 0, ax = 0, ay = 0;
+    for (let my = Math.max(0, Math.floor(cy0 - ry)); my <= Math.min(this.H - 1, Math.ceil(cy0 + ry)); my++)
+      for (let mx = Math.max(0, Math.floor(cx0 - rx)); mx <= Math.min(this.W - 1, Math.ceil(cx0 + rx)); mx++) {
+        const dx = (mx + .5 - cx0) / rx, dy = (my + .5 - cy0) / ry;
+        if (dx * dx + dy * dy > 1) continue;
+        c++;
+        const v = this.energy[my * this.W + mx];
+        if (v < .3) continue;
+        s += v; ax += (mx + .5) * v; ay += (my + .5) * v;
+      }
+    if (!s) return { x, y, amt: 0 };
+    return { x: ax / s / sx, y: ay / s / sy, amt: s / c };
   },
   // chấm sáng ở chỗ đang động — cho bé thấy ngay "camera thấy con"
   drawDots(x, y, w, h, c = ctx) {

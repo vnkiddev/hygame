@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pháo Hoa</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎆</text></svg>">
+<link rel="stylesheet" href="../lib/core.css">
+</head>
+<body>
+<script src="../lib/core.js"></script>
+<script>
+// ================= PHÁO HOA =================
+// Chơi tự do, KHÔNG tính điểm, không có thua — hợp cả bé 2–4 tuổi.
+// Vẫy tay ở đâu (lớp Motion của lõi) thì pháo bắn lên nổ ở đó; tay vung nhanh
+// để lại vệt kim tuyến; giơ cả hai tay lên cao = pháo hoa khổng lồ.
+const GX = 16, GY = 9;                      // lưới ô để dò chỗ đang vẫy
+const SHAPES = ['peony', 'peony', 'ring', 'heart', 'star', 'willow', 'double'];
+
+const GAME = {
+  title: 'Pháo Hoa',
+  desc: '<b>Vẫy tay ở đâu, pháo hoa nổ ở đó!</b> 🎆<br>Vung tay thật nhanh để vẽ kim tuyến ✨, giơ <b>cả hai tay lên cao</b> để bắn pháo hoa khổng lồ.<br>Không tính điểm — cứ vui thôi!',
+  keys: 'Click / kéo chuột = bắn pháo',
+  tune: 'fireworks',
+  useMotion: true, freeRoam: true, teamPlay: true, maxP: 3, usesSens: true,
+  camOff: true,
+  DUR: 120,
+  reset(N) {
+    this.N = N; this.time = this.DUR; this.rk = []; this.pt = []; this.cool = new Float32Array(GX * GY);
+    this.lastW = {}; this.bigCool = 0; this.boomT = 0; this.launchT = []; this.finale = false;
+    this.stars = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random() * .75, s: rand(.5, 1.6), p: Math.random() * 6 }));
+    this.sky = Array.from({ length: 22 }, (_, k) => ({ w: rand(.03, .07), h: rand(.06, .2) }));
+    BGM.setFast(false);
+  },
+  // ---------- bắn & nổ ----------
+  launch(tx, ty, big = false) {
+    const now = G.t;
+    this.launchT = this.launchT.filter(t => now - t < 1);
+    if (!big && this.launchT.length >= 7) return;          // tối đa ~7 quả/giây cho khỏi rối
+    this.launchT.push(now);
+    const x0 = clamp(tx + rand(-W * .05, W * .05), W * .03, W * .97), y0 = H + 10, dur = big ? .9 : rand(.38, .5);
+    this.rk.push({ x: x0, y: y0, x0, y0, tx, ty, t: 0, dur, h: Math.random() * 360, big });
+    tone(rand(500, 700), dur, 'sine', .035, rand(1400, 2000));
+  },
+  explode(x, y, h, big) {
+    const shape = big ? 'peony' : SHAPES[Math.random() * SHAPES.length | 0];
+    const cap = this.pt.length > 2200 ? .4 : 1, sp = H * (big ? .75 : rand(.32, .45));
+    const n = Math.round((big ? 220 : 80) * cap), h2 = (h + rand(60, 180)) % 360;
+    const add = (vx, vy, hue, life = rand(1.1, 1.6), sz = 3, g = 1) =>
+      this.pt.push({ x, y, px: x, py: y, vx, vy, h: hue, life, max: life, sz: sz * H / 700, g, tw: Math.random() < .35 });
+    if (shape === 'ring') {
+      for (let i = 0; i < n; i++) { const a = i / n * 6.283; add(Math.cos(a) * sp, Math.sin(a) * sp, i % 2 ? h : h2); }
+    } else if (shape === 'heart') {
+      for (let i = 0; i < n; i++) {
+        const t = i / n * 6.283, hx = 16 * Math.pow(Math.sin(t), 3), hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+        add(hx / 17 * sp, hy / 17 * sp, (330 + rand(-15, 15)) % 360);
+      }
+    } else if (shape === 'star') {
+      for (let i = 0; i < n; i++) {
+        const a = i / n * 6.283, k = .55 + .45 * Math.abs(Math.cos(a * 2.5));
+        add(Math.cos(a - Math.PI / 2) * sp * k, Math.sin(a - Math.PI / 2) * sp * k, 50);
+      }
+    } else if (shape === 'willow') {
+      for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = sp * Math.sqrt(Math.random()); add(Math.cos(a) * v, Math.sin(a) * v, 42, rand(2, 2.8), 1.8, 1.6); }
+    } else if (shape === 'double') {
+      for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, inner = i % 2, v = sp * (inner ? .55 : 1) * rand(.9, 1); add(Math.cos(a) * v, Math.sin(a) * v, inner ? h2 : h); }
+    } else {
+      for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = sp * Math.sqrt(rand(.15, 1)); add(Math.cos(a) * v, Math.sin(a) * v, big ? (h + i * 1.7) % 360 : h); }
+    }
+    // tiếng nổ (giới hạn để khỏi ồn)
+    if (G.t - this.boomT > .08 && AC) {
+      this.boomT = G.t;
+      noiseAt(big ? 1 : .55, AC.currentTime, big ? .32 : .2, big ? 140 : 220, .7);
+      tone(big ? 70 : 95, big ? .6 : .35, 'sine', big ? .22 : .14, 40);
+      if (shape === 'willow' || shape === 'double' || big) for (let k = 0; k < 6; k++) noiseAt(.05, AC.currentTime + .35 + k * rand(.05, .11), .05, 5000, 1.5);
+    }
+  },
+  glitter(x, y, hue) {
+    for (let k = 0; k < 3; k++)
+      this.pt.push({ x, y, px: x, py: y, vx: rand(-1, 1) * H * .08, vy: rand(-1, .3) * H * .08, h: hue, life: rand(.5, .9), max: .9, sz: rand(1.5, 3) * H / 700, g: .4, tw: true });
+  },
+  update(dt) {
+    this.time -= dt;
+    if (this.time <= 0) { this.time = 0; return this.finish(); }
+    // 10 giây cuối: màn pháo hoa kết thúc, tự bắn liên tục
+    if (!this.finale && this.time <= 10) { this.finale = true; BGM.setFast(true); floatText(W / 2, H * .25, '🎆 Màn pháo hoa cuối! 🎆', '#ffd54f', .07); }
+    if (this.finale && Math.random() < dt * 4) this.launch(W * rand(.1, .9), H * rand(.15, .45));
+    // 1) dò ô đang vẫy -> bắn pháo tới đó
+    for (let i = 0; i < this.cool.length; i++) this.cool[i] = Math.max(0, this.cool[i] - dt);
+    if (Motion.ready) {
+      const e = Motion.energy, cw = Motion.W / GX, ch = Motion.H / GY, cand = [];
+      for (let gy = 0; gy < GY - 1; gy++) for (let gx = 0; gx < GX; gx++) {   // hàng dưới cùng (chân) bỏ qua
+        if (this.cool[gy * GX + gx] > 0) continue;
+        let s = 0;
+        for (let y = gy * ch; y < (gy + 1) * ch; y += 2) for (let x = gx * cw; x < (gx + 1) * cw; x += 2) s += e[(y | 0) * Motion.W + (x | 0)];
+        s /= (cw * ch / 4);
+        if (s > .22) cand.push({ gx, gy, s });
+      }
+      cand.sort((a, b) => b.s - a.s);
+      for (const c of cand.slice(0, 2)) {
+        this.launch((c.gx + .5) / GX * W, (c.gy + .5) / GY * H);
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {        // ô quanh đó nghỉ một chút
+          const x = c.gx + dx, y = c.gy + dy;
+          if (x >= 0 && y >= 0 && x < GX && y < GY) this.cool[y * GX + x] = Math.max(this.cool[y * GX + x], dx || dy ? .5 : 1.1);
+        }
+      }
+    }
+    // 2) cổ tay vung nhanh -> kim tuyến; 3) hai tay giơ cao -> pháo khổng lồ
+    this.bigCool = Math.max(0, this.bigCool - dt);
+    const seen = {};
+    for (let i = 0; i < this.N; i++) {
+      const t = TR[i]; if (!t.seen || !t.lm) continue;
+      const lm = t.lm, nose = lm[0];
+      let up = 0;
+      for (const w of [15, 16]) {
+        const a = lm[w]; if ((a.visibility ?? 1) < .3) continue;
+        const [x, y] = camToScreen(a), key = i + '-' + w, last = this.lastW[key];
+        seen[key] = { x, y };
+        if (last) {
+          const sp = Math.hypot(x - last.x, y - last.y) / Math.max(dt, .016);
+          if (sp > H * 1.2) this.glitter(x, y, (G.t * 120 + w * 40) % 360);
+        }
+        if (a.y < nose.y - .03) up++;
+      }
+      if (up === 2 && this.bigCool <= 0) {
+        this.bigCool = 2.5;
+        const [x] = camToScreen(lm[0]);
+        this.launch(clamp(x, W * .2, W * .8), H * .28, true);
+      }
+    }
+    this.lastW = seen;
+    // tên lửa bay
+    for (const r of this.rk) {
+      r.t += dt; const k = Math.min(1, r.t / r.dur), e = 1 - Math.pow(1 - k, 2);
+      r.px = r.x; r.py = r.y;
+      r.x = r.x0 + (r.tx - r.x0) * e; r.y = r.y0 + (r.ty - r.y0) * e;
+      if (Math.random() < .8) this.pt.push({ x: r.x, y: r.y, px: r.x, py: r.y, vx: rand(-1, 1) * H * .02, vy: H * .05, h: 40, life: .35, max: .35, sz: 1.6 * H / 700, g: .3, tw: false });
+      if (k >= 1) { r.done = true; this.explode(r.x, r.y, r.h, r.big); }
+    }
+    this.rk = this.rk.filter(r => !r.done);
+    // hạt pháo
+    const drag = Math.pow(.25, dt), g = H * .22;
+    for (const p of this.pt) {
+      p.px = p.x; p.py = p.y;
+      p.vx *= drag; p.vy = p.vy * drag + g * p.g * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt;
+    }
+    this.pt = this.pt.filter(p => p.life > 0);
+  },
+  pointer(e) {
+    if (G.state !== 'play') return;
+    if (e.type === 'pointerdown' || (e.buttons & 1 && Math.random() < .15)) this.launch(e.clientX, e.clientY);
+  },
+  finish() {
+    endGame('🎆 Đẹp quá đi!', [{ team: true, text: this.N > 1 ? 'Các bé vừa bắn một màn pháo hoa thật lung linh! ✨' : 'Bé vừa bắn một màn pháo hoa thật lung linh! ✨' }]);
+  },
+  draw() {
+    if (W < 2 || H < 2) return;
+    if (useCamBG()) { drawCamBG(.62); }
+    else {
+      const gr = ctx.createLinearGradient(0, 0, 0, H);
+      gr.addColorStop(0, '#060a24'); gr.addColorStop(.7, '#1b1f4f'); gr.addColorStop(1, '#3a2a5c');
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+      for (const s of this.stars) {
+        ctx.globalAlpha = .4 + .4 * Math.sin(G.t * 2 + s.p);
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.s, 0, 7); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      // dãy nhà phía xa
+      ctx.fillStyle = '#0d0f2b'; let x = 0, k = 0;
+      while (x < W) { const b = this.sky[k++ % this.sky.length], bw = b.w * W, bh = b.h * H; ctx.fillRect(x, H - bh, bw + 1, bh); x += bw; }
+      // người que mờ để bé thấy mình
+      for (let i = 0; i < this.N; i++) if (TR[i].seen && TR[i].lm) drawSkel(TR[i].lm, camToScreen, 'rgba(160,180,255,.25)', H * .012);
+    }
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    for (const p of this.pt) {
+      let a = clamp(p.life / p.max, 0, 1);
+      if (p.tw && a < .6) a *= Math.random() < .5 ? 1 : .2;
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = `hsl(${p.h},100%,${48 + a * 17}%)`; ctx.lineWidth = p.sz * (.9 + a * 1.1);
+      ctx.beginPath(); ctx.moveTo(p.px, p.py); ctx.lineTo(p.x + (p.x - p.px) * .5, p.y + (p.y - p.py) * .5); ctx.stroke();
+    }
+    for (const r of this.rk) {
+      ctx.globalAlpha = 1; ctx.fillStyle = '#fff6d0';
+      ctx.beginPath(); ctx.arc(r.x, r.y, H * (r.big ? .009 : .006), 0, 7); ctx.fill();
+    }
+    ctx.restore(); ctx.globalAlpha = 1;
+    if (G.state === 'play' && this.DUR - this.time < 5)
+      outlined('Vẫy tay ở đâu, pháo hoa nổ ở đó! 👋🎆', W / 2, H * .1, H * .045, '#fff', '#1b1f4f');
+  }
+};
+cv.addEventListener('pointerdown', e => GAME.pointer(e));
+cv.addEventListener('pointermove', e => GAME.pointer(e));
+
+boot(GAME);
+</script>
+</body>
+</html>
