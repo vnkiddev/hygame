@@ -12,18 +12,18 @@
 <script>
 // ================= SÀN DUNG NHAM =================
 // Sàn chia 4 ô. Mỗi lượt một ô nóng dần (đổi màu, kêu tích tắc dồn dập) rồi
-// bốc lửa đúng 4 giây — ai còn đứng trong ô đó là bị bỏng. Qua lượt mà không
+// bốc lửa 2,8 giây — ai còn đứng trong ô đó là bị bỏng. Qua lượt mà không
 // bị bỏng thì được 1 điểm. Hai bé chạy khắp sàn, không chia ô riêng.
 
 const COLS = 4;
 const GAME = {
   title: 'Sàn Dung Nham',
-  desc: 'Sàn chia <b>4 ô</b>. Ô nào <b>nóng đỏ lên</b> thì chạy ngay sang ô khác! 🏃<br>Ô đó sẽ bốc lửa 4 giây 🔥 · Mỗi lượt không bị bỏng được +1. 10 lượt, ai nhiều điểm nhất thắng!',
+  desc: 'Sàn chia <b>4 ô</b>. Ô nào <b>nóng đỏ lên</b> thì chạy ngay sang ô khác! 🏃<br>Ô đó sẽ bốc lửa một lúc 🔥 · Mỗi lượt không bị bỏng được +1. 10 lượt (1 phút), ai nhiều điểm nhất thắng!',
   keys: 'Không có camera: bấm vào ô để P1 chạy tới · A/S = P1 trái/phải · K/L = P2 trái/phải',
   tune: 'lava',
   camOff: true,
   freeRoam: true,
-  ROUNDS: 10, BURN: 4, COOL: 1.3,
+  ROUNDS: 10, BURN: 2.8, COOL: .9,   // 10 lượt ≈ 60 giây
   menuInit() { cv.addEventListener('pointerdown', e => this.click(e.clientX)); },
   reset(N) {
     this.N = N; this.round = 0; this.score = Array(N).fill(0); this.best = 0;
@@ -59,8 +59,8 @@ const GAME = {
     const pool = [...Array(COLS).keys()].filter(c => !this.lastCols.includes(c));
     const c = pool[Math.random() * pool.length | 0];
     this.lastCols = [c];
-    // lượt đầu nóng 3.4 giây, càng về sau càng nhanh (tối thiểu 1.7 giây)
-    const heat = Math.max(1.7, 3.4 - (this.round - 1) * .2);
+    // lượt đầu nóng 3 giây, càng về sau càng nhanh (tối thiểu 1.6 giây) — cả trận ≈ 60 giây
+    const heat = Math.max(1.6, 3.0 - (this.round - 1) * .15);
     this.phase = { kind: 'heat', col: c, t: 0, dur: heat, tick: 0, burned: Array(this.N).fill(false), seen: Array(this.N).fill(false) };
     BGM.setFast(false);
   },

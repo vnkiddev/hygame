@@ -15,6 +15,10 @@
 // Tay chỉ chém khi đang vung nhanh (đưa tay chậm qua thì không tính), nên bé
 // phải "chém" thật chứ không chỉ để tay chờ sẵn. Bom 💣 thì tránh (−2).
 // Một lần vung chém được nhiều quả thì có combo.
+// Chơi chung (1–3 bé, giống Mèo Đuổi Chuột): cả đội một điểm chung.
+// Quả 🌈 MƯA TRÁI CÂY xuất hiện 2–4 lần mỗi trận: chém trúng thì 5 giây trái
+// cây bay ào ạt từ hai bên sân khấu vào. Cả trận chưa chém trúng quả nào thì
+// 5 giây cuối tự tặng một trận mưa trái cây.
 
 const FRUITS = [
   { e: '🍉', juice: '#ff5252' }, { e: '🍊', juice: '#ffa726' }, { e: '🍎', juice: '#ff6e6e' },
@@ -25,11 +29,12 @@ const FRUITS = [
 
 const GAME = {
   title: 'Chém Hoa Quả',
-  desc: 'Trái cây bay lên — <b>vung tay thật nhanh</b> qua quả để chém đôi! 🍉🔪<br>Chém nhiều quả một lần vung được <b>combo</b> · Tránh 💣 bom (−2). Hết 60 giây, ai nhiều điểm nhất thắng!',
+  desc: 'Trái cây bay lên — <b>vung tay thật nhanh</b> qua quả để chém đôi! 🍉🔪<br>Chém quả <b>🌈 cầu vồng</b> là có <b>mưa trái cây</b> 5 giây! · Tránh 💣 bom (−2).<br>Cả đội chơi chung, cộng điểm chung trong 60 giây.',
   keys: 'Không có camera: kéo chuột thật nhanh qua quả để chém',
   tune: 'fruit',
   camOff: true,
-  DUR: 60,
+  freeRoam: true, teamPlay: true, maxP: 3,   // chơi chung một sân, điểm chung cả đội
+  DUR: 60, FRENZY: 5,
   menuInit() {
     // chuột/ngón tay cũng chém được (thử khi không có camera)
     cv.addEventListener('pointermove', e => { this.ptr = { x: e.clientX, y: e.clientY, t: performance.now() }; });
@@ -37,16 +42,26 @@ const GAME = {
   reset(N) {
     this.N = N; this.time = this.DUR; this.fast = false;
     this.items = []; this.halves = []; this.splats = [];
-    this.spawnT = .6; this.score = Array(N).fill(0);
+    this.spawnT = .6; this.team = 0;
+    // lịch quả mưa trái cây: 2–4 lần, rải trong khoảng giây 6–48, cách nhau ≥ 9 giây
+    this.fzPlan = [];
+    const n = 2 + (Math.random() * 3 | 0);
+    for (let tries = 0; this.fzPlan.length < n && tries < 200; tries++) {
+      const t = rand(6, 48);
+      if (this.fzPlan.every(x => Math.abs(x - t) >= 9)) this.fzPlan.push(t);
+    }
+    this.fzPlan.sort((a, b) => a - b);
+    this.frenzy = 0; this.fzSide = 0; this.fzSpawn = 0; this.fzHits = 0; this.fzGift = false;
     this.blades = {};          // key -> { i, pts:[{x,y,t}], last, combo, comboT }
     BGM.setFast(false);
   },
   // tay trên màn hình: khớp với hình camera nếu đang dùng nền camera
   mapCam(p) { return camToScreen(p); },   // trọn khung camera, không phóng/cắt
-  zoneOf(x) { return this.N === 1 ? 0 : (x < W / 2 ? 0 : 1); },
+  zoneOf() { return 0; },
   spawn() {
     const prog = 1 - this.time / this.DUR;
-    const zones = this.N === 1 ? [[W * .08, W * .92]] : [[W * .06, W * .44], [W * .56, W * .94]];
+    // chung một sân: đông bé thì tung thêm một chùm
+    const zones = this.N === 1 ? [[W * .08, W * .92]] : this.N === 2 ? [[W * .06, W * .5], [W * .5, W * .94]] : [[W * .05, W * .36], [W * .36, W * .64], [W * .64, W * .95]];
     zones.forEach(([x0, x1]) => {
       const n = 1 + (Math.random() < .35 + prog * .4 ? 1 : 0) + (Math.random() < prog * .3 ? 1 : 0);
       for (let k = 0; k < n; k++) {
@@ -60,15 +75,47 @@ const GAME = {
     });
     if (!this.items.length || Math.random() < .5) tone(300, .12, 'sine', .08, 520);   // tiếng "vút" khi tung
   },
+  // quả cầu vồng: bay lên chậm hơn, to hơn cho dễ chém
+  spawnFrenzyFruit() {
+    const r = H * .095, x = W * rand(.3, .7), peak = H * rand(.18, .3), g = H * .8;
+    const vy = -Math.sqrt(2 * g * (H + r - peak));
+    this.items.push({ x, y: H + r, vx: rand(-1, 1) * W * .04, vy, g, r, rot: 0, vr: rand(-1.5, 1.5), frenzy: true, f: { e: '🌈', juice: '#ffeb3b' } });
+    [660, 880, 1100].forEach((f, k) => tone(f, .12, 'triangle', .1, null, k * .06));
+  },
+  startFrenzy(gift) {
+    this.frenzy = this.FRENZY; this.fzSpawn = 0;
+    BGM.setFast(true); SFX.bonus();
+    floatText(W / 2, H * .3, gift ? '🎁 Tặng mưa trái cây! 🎁' : '🌈 MƯA TRÁI CÂY! 🌈', '#ff6f00', .085);
+    for (let k = 0; k < 5; k++) burst(W * rand(.2, .8), H * rand(.2, .5), 18, ['#ff5252', '#ffeb3b', '#69f0ae', '#40c4ff', '#e040fb'], 1.1);
+  },
+  // trong mưa trái cây: quả bay ngang từ mép trái / phải vào giữa sân khấu
+  spawnSide() {
+    this.fzSide ^= 1;
+    const fromLeft = this.fzSide === 0, r = H * rand(.06, .08), g = H * .35;
+    const x = fromLeft ? -r : W + r, y = H * rand(.25, .75);
+    const vx = (fromLeft ? 1 : -1) * W * rand(.38, .6), vy = -H * rand(.15, .45);
+    this.items.push({ x, y, vx, vy, g, r, rot: rand(0, 6), vr: rand(-3, 3), side: true, f: FRUITS[Math.random() * FRUITS.length | 0] });
+    if (Math.random() < .3) tone(rand(350, 450), .08, 'sine', .05, 650);
+  },
   update(dt) {
     this.time -= dt;
     if (this.time <= 0) { this.time = 0; return this.finish(); }
     if (!this.fast && this.time <= 10) { this.fast = true; BGM.setFast(true); floatText(W / 2, H * .3, '⚡ Nhanh lên!', '#e53935', .08); }
-    const prog = 1 - this.time / this.DUR;
-    this.spawnT -= dt;
-    if (this.spawnT <= 0) { this.spawn(); this.spawnT = rand(1.0, 1.5) - prog * .4; }
+    const prog = 1 - this.time / this.DUR, el = this.DUR - this.time;
+    // quả cầu vồng đến lịch thì tung (đang mưa trái cây thì đợi mưa xong)
+    if (this.fzPlan.length && el >= this.fzPlan[0] && this.frenzy <= 0) { this.fzPlan.shift(); this.spawnFrenzyFruit(); }
+    // cả trận chưa chém trúng quả cầu vồng nào: 5 giây cuối tự tặng mưa trái cây
+    if (!this.fzHits && !this.fzGift && this.frenzy <= 0 && this.time <= this.FRENZY) { this.fzGift = true; this.startFrenzy(true); }
+    if (this.frenzy > 0) {
+      this.frenzy -= dt; this.fzSpawn -= dt;
+      while (this.fzSpawn <= 0) { this.spawnSide(); this.fzSpawn += rand(.12, .2); }
+      if (this.frenzy <= 0) { this.frenzy = 0; BGM.setFast(this.time <= 10); }
+    } else {
+      this.spawnT -= dt;
+      if (this.spawnT <= 0) { this.spawn(); this.spawnT = rand(1.0, 1.5) - prog * .4 - (this.N - 1) * .1; }
+    }
     for (const it of this.items) { it.x += it.vx * dt; it.y += it.vy * dt; it.vy += it.g * dt; it.rot += it.vr * dt; }
-    this.items = this.items.filter(it => !it.dead && !(it.vy > 0 && it.y > H + it.r * 2));
+    this.items = this.items.filter(it => !it.dead && !(it.vy > 0 && it.y > H + it.r * 2) && it.x > -it.r * 3 && it.x < W + it.r * 3);
     for (const h of this.halves) { h.x += h.vx * dt; h.y += h.vy * dt; h.vy += H * 1.3 * dt; h.rot += h.vr * dt; h.life -= dt; }
     this.halves = this.halves.filter(h => h.life > 0 && h.y < H + h.r * 2);
     for (const s of this.splats) s.life -= dt;
@@ -113,7 +160,7 @@ const GAME = {
       if (!seen.has(k) && !b.pts.length) delete this.blades[k];
       if (b.combo && now - b.comboT > .35) {
         if (b.combo >= 3) {
-          const bonus = b.combo - 2; this.score[b.i] += bonus; SFX.bonus();
+          const bonus = b.combo - 2; this.team += bonus; SFX.bonus();
           floatText(b.lastX, b.lastY - H * .08, `Combo ×${b.combo}! +${bonus}`, '#ff6f00', .065);
         }
         b.combo = 0;
@@ -128,12 +175,19 @@ const GAME = {
       const ang = Math.atan2(c.y - a.y, c.x - a.x);
       b.lastX = it.x; b.lastY = it.y;
       if (it.bomb) {
-        this.score[b.i] = Math.max(0, this.score[b.i] - 2); SFX.bad();
+        this.team = Math.max(0, this.team - 2); SFX.bad();
         burst(it.x, it.y, 30, ['#424242', '#ff7043', '#ffca28', '#9e9e9e'], 1.3);
         floatText(it.x, it.y - it.r, '−2 💥', '#424242', .065);
         continue;
       }
-      this.score[b.i] += 1;
+      if (it.frenzy) {
+        this.fzHits++; this.team += 3;
+        floatText(it.x, it.y - it.r * 1.2, '+3', '#e65100', .065);
+        burst(it.x, it.y, 30, ['#ff5252', '#ffeb3b', '#69f0ae', '#40c4ff', '#e040fb'], 1.2);
+        this.startFrenzy(false);
+        continue;
+      }
+      this.team += 1;
       b.combo++; b.comboT = now;
       SFX.pop(); if (AC) noiseAt(.12, AC.currentTime, .18, 2500, 1.2);    // tiếng "xoẹt"
       // hai nửa quả bay tách ra theo hướng vuông góc với nhát chém
@@ -144,16 +198,14 @@ const GAME = {
       }
       this.splats.push({ x: it.x, y: it.y, r: it.r * 1.3, c: it.f.juice, life: 1.2, max: 1.2, seed: Math.random() * 6 });
       burst(it.x, it.y, 12, [it.f.juice, '#fff', it.f.juice], .7);
-      floatText(it.x, it.y - it.r * 1.2, '+1', this.N > 1 ? DARKS[b.i] : '#e65100', .055);
+      floatText(it.x, it.y - it.r * 1.2, '+1', '#e65100', .055);
     }
   },
   finish() {
-    if (this.N === 1) {
-      const sc = this.score[0], best = store.get('kg_fruit_best', 0);
-      if (sc > best) store.set('kg_fruit_best', sc);
-      return endGame('🎉 Hết giờ!', [{ i: 0, text: `Chém được ${sc} điểm 🍉` }], sc > best ? '🏆 Kỷ lục mới!' : `Kỷ lục: ${best} điểm`);
-    }
-    endVersus(this.score, s => `${s} điểm`);
+    const sc = this.team, key = this.N === 1 ? 'kg_fruit_best' : 'kg_fruit_team_best', best = store.get(key, 0);
+    if (sc > best) store.set(key, sc);
+    endGame(this.N === 1 ? `🎉 Bé chém được ${sc} điểm!` : `🎉 Cả đội chém được ${sc} điểm!`,
+      [{ team: true, text: `🍉 Tổng điểm${this.N > 1 ? ' cả đội' : ''}: ${sc}` }], sc > best ? '🏆 Kỷ lục mới!' : `Kỷ lục: ${best} điểm`);
   },
 
   // ---------- vẽ ----------
@@ -169,11 +221,14 @@ const GAME = {
       ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 2;
       for (let k = 0; k < 40; k++) { const y = (k * 71.3) % H, x = (k * 131.7) % W; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + W * .05, y + 6, x + W * .12, y); ctx.stroke(); }
     }
-    if (N > 1) {
-      ctx.fillStyle = COLORS[0] + '14'; ctx.fillRect(0, 0, W / 2, H);
-      ctx.fillStyle = COLORS[1] + '14'; ctx.fillRect(W / 2, 0, W / 2, H);
-      ctx.setLineDash([12, 10]); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke(); ctx.setLineDash([]);
+    // mưa trái cây: viền cầu vồng nhấp nháy quanh sân khấu
+    if (this.frenzy > 0) {
+      const lw = H * .03;
+      for (let k = 0; k < 6; k++) {
+        ctx.strokeStyle = `hsla(${(k * 60 + G.t * 300) % 360},95%,60%,.55)`; ctx.lineWidth = lw;
+        ctx.strokeRect(lw * (k + .5) * .5, lw * (k + .5) * .5, W - lw * (k + .5), H - lw * (k + .5));
+        if (k >= 1) break;
+      }
     }
     // vết nước quả
     for (const s of this.splats) {
@@ -186,6 +241,13 @@ const GAME = {
     // quả + bom
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const it of this.items) {
+      if (it.frenzy) {
+        // vầng sáng cầu vồng quay quanh quả
+        for (let k = 0; k < 6; k++) {
+          ctx.strokeStyle = `hsl(${(k * 60 + G.t * 240) % 360},95%,60%)`; ctx.lineWidth = it.r * .12;
+          ctx.beginPath(); ctx.arc(it.x, it.y, it.r * (1.25 + .08 * Math.sin(G.t * 8)), k / 6 * 6.283 + G.t * 3, (k + 1) / 6 * 6.283 + G.t * 3); ctx.stroke();
+        }
+      }
       ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(it.rot);
       ctx.font = emojiFont(it.r * 2);
       ctx.fillText(it.bomb ? '💣' : it.f.e, 0, 0);
@@ -205,7 +267,7 @@ const GAME = {
     // vệt dao
     for (const k in this.blades) {
       const b = this.blades[k], pts = b.pts;
-      const col = N > 1 ? COLORS[b.i] : '#ffffff';
+      const col = '#ffffff';
       if (pts.length > 1) {
         for (let j = 1; j < pts.length; j++) {
           const w = H * .022 * (j / pts.length);
@@ -218,19 +280,20 @@ const GAME = {
       }
       const p = pts[pts.length - 1];
       if (p) {
-        ctx.fillStyle = (N > 1 ? COLORS[b.i] : '#ff8a3d') + (b.sharp ? 'ee' : '88'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+        ctx.fillStyle = '#ff8a3d' + (b.sharp ? 'ee' : '88'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(p.x, p.y, H * .028, 0, 7); ctx.fill(); ctx.stroke();
       }
     }
     // điểm + giờ
     outlined(`⏱ ${Math.ceil(this.time)}`, W / 2, H * .055, H * .06, this.time <= 10 ? '#e53935' : '#fff', '#5d3a1f');
-    if (N === 1) outlined(`🍉 ${this.score[0]}`, H * .03, H * .055, H * .07, '#ff7043', '#fff', 'left');
-    else for (let i = 0; i < N; i++) {
-      const zx = (i + .5) * W / N, y = H * .14, fs = H * .055;
-      roundRect(zx - fs * 2.2, y - fs * .7, fs * 4.4, fs * 1.4, fs * .7); ctx.fillStyle = COLORS[i]; ctx.fill();
-      outlined(`${PNAME[i]}  ${this.score[i]}`, zx, y, fs * .85, '#fff', DARKS[i]);
+    outlined(N === 1 ? `🍉 ${this.team}` : `🍉 Cả đội: ${this.team}`, H * .03, H * .055, H * (N === 1 ? .07 : .055), '#ff7043', '#fff', 'left');
+    if (this.frenzy > 0) {
+      const bw = W * .3, bh = H * .025, bx = (W - bw) / 2, by = H * .11;
+      roundRect(bx, by, bw, bh, bh / 2); ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fill();
+      roundRect(bx, by, bw * this.frenzy / this.FRENZY, bh, bh / 2); ctx.fillStyle = `hsl(${(G.t * 300) % 360},90%,55%)`; ctx.fill();
+      outlined('🌈 Mưa trái cây!', W / 2, by + bh + H * .035, H * .04, '#ff6f00', '#fff');
     }
-    if (G.camReady && G.state === 'play') for (let i = 0; i < N; i++) if (!TR[i].seen) outlined('Chưa thấy bé', (i + .5) * W / N, H * .5, H * .04, '#fff', '#000');
+    if (G.camReady && G.state === 'play' && !TR.slice(0, N).some(t => t.seen)) outlined('Chưa thấy bé nào', W / 2, H * .5, H * .04, '#fff', '#000');
   }
 };
 

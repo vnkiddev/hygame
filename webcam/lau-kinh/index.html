@@ -37,12 +37,12 @@ function squeak() { tone(rand(1700, 2500), .07, 'sine', .035, rand(1400, 2800));
 
 const GAME = {
   title: 'Lau Kính',
-  desc: 'Tấm kính bị <b>phủ sương</b> 🌫️ — có con vật trốn phía sau!<br><b>Quơ tay, quơ người</b> để lau sạch kính. Lau được càng nhiều tấm trong 90 giây càng giỏi!',
+  desc: 'Tấm kính bị <b>phủ sương</b> 🌫️ — có con vật trốn phía sau!<br><b>Quơ tay, quơ người</b> để lau sạch kính. Lau được càng nhiều tấm trong 60 giây càng giỏi!',
   keys: 'Kéo chuột = lau thử',
   tune: 'wipe',
   useMotion: true, freeRoam: true, teamPlay: true, maxP: 3, usesSens: true,
   camOff: true,
-  DUR: 90,
+  DUR: 60,
   reset(N) {
     this.N = N; this.time = this.DUR; this.count = 0; this.fast = false; BGM.setFast(false);
     this.frost = new Float32Array(FN); this.lastW = []; this.order = [];
